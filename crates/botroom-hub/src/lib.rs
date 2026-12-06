@@ -3,12 +3,14 @@ pub mod api;
 pub mod assets;
 pub mod auth;
 pub mod avatar;
+pub mod botapi;
 pub mod config;
 pub mod error;
 pub mod invite;
 pub mod net;
 pub mod state;
 pub mod view;
+pub mod ws;
 
 use axum::extract::{Path, State};
 use axum::http::header;
@@ -60,7 +62,9 @@ pub fn build_app(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route("/invite/{code}", get(invite_page))
         .route("/avatars/{file}", get(avatar_file))
+        .route("/ws", get(ws::handler))
         .nest("/api/v1", api::router())
+        .nest("/bot/v1", botapi::router())
         .fallback(assets::serve)
         .layer(middleware::from_fn_with_state(state.clone(), net::source_filter))
         .with_state(state)

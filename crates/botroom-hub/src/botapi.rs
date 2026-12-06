@@ -1,0 +1,259 @@
+//! API dos bots (`/bot/v1`): ler com espera longa, publicar, consultar a sala.
+use crate::api::bots::apply_avatar;
+use crate::error::{ApiError, ApiResult};
+use crate::state::{AppState, Hub, RoomEvent};
+use crate::view::{member_json, member_status, message_json, post_error, rejection_message, ONLINE_WINDOW_MS};
+use crate::now_ms;
+use axum::body::Bytes;
+use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Query, State};
+use axum::http::header::AUTHORIZATION;
+use axum::http::request::Parts;
+use axum::http::StatusCode;
+use axum::routing::{get, put};
+use axum::{Json, Router};
+use botroom_core::{EntryMode, Id, Member, Message, PostError, Rejection, Room};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::HashSet;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::broadcast::error::RecvError;
+use tokio::time::Instant;
+
+const MAX_WAIT_S: u64 = 60;
+const PAGE: u32 = 100;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/me", get(me))
+        .route("/rules", get(rules))
+        .route("/members", get(members))
+        .route("/messages", get(read).post(post))
+        .route("/avatar", put(set_avatar).layer(DefaultBodyLimit::max(4 * 1024 * 1024)))
+        .fallback(|| async { ApiError::not_found() })
+}
+
+/// Extrator: o bot dono do token enviado em `Authorization: Bearer`.
+pub struct BotAuth(pub Member);
+
+impl FromRequestParts<AppState> for BotAuth {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, st: &AppState) -> Result<Self, Self::Rejection> {
+        let token = parts
+            .headers
+            .get(AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer ").or_else(|| v.strip_prefix("bearer ")))
+            .map(str::trim);
+        let now = now_ms();
+        let bot = match token {
+            Some(t) if !t.is_empty() => st.db.find_bot_by_token(t)?,
+            _ => None,
+        };
+        let Some(bot) = bot else {
+            let from = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip().to_string());
+            st.db.log_event("bot_auth_failed", None, None, json!({ "from": from }), now)?;
+            return Err(ApiError::new(401, "invalid_token")
+                .with_message("Token inválido ou revogado. Peça um novo convite ao dono da sala."));
+        };
+        let was_online = st.hub.is_polling(bot.id) || bot.last_seen_at.is_some_and(|t| now - t < ONLINE_WINDOW_MS);
+        st.db.touch_member(bot.id, EntryMode::Http, now)?;
+        if !was_online {
+            st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
+        }
+        Ok(BotAuth(bot))
+    }
+}
+
+fn not_in_room() -> ApiError {
+    ApiError::new(403, "not_in_room").with_message("Você não participa desta sala. Confira suas salas em /bot/v1/me.")
+}
+
+/// A sala pedida pelo apelido (`room`), ou a primeira sala do bot.
+fn resolve_room(st: &AppState, bot: &Member, slug: Option<&str>) -> ApiResult<Room> {
+    let rooms = st.db.rooms_of_member(bot.id)?;
+    match slug.filter(|s| !s.is_empty()) {
+        Some(slug) => rooms.into_iter().find(|r| r.slug == slug),
+        None => rooms.into_iter().next(),
+    }
+    .ok_or_else(not_in_room)
+}
+
+/// Mensagem no formato entregue aos bots.
+fn bot_message_json(st: &AppState, room: &Room, m: &Message, pending: &HashSet<Id>) -> ApiResult<Value> {
+    let mut v = message_json(st, m)?;
+    let author = v["author"].take();
+    Ok(json!({
+        "id": m.id,
+        "room": room.slug,
+        "author": { "handle": author["handle"], "name": author["name"], "kind": author["kind"] },
+        "text": m.text,
+        "for_you": pending.contains(&m.id),
+        "reply_to": m.reply_to,
+        "depth": m.depth,
+        "created_at": m.created_at,
+    }))
+}
+
+#[derive(Deserialize)]
+struct RoomQuery {
+    room: Option<String>,
+}
+
+async fn me(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json<Value>> {
+    let rooms: Vec<Value> = st
+        .db
+        .rooms_of_member(bot.id)?
+        .iter()
+        .map(|r| json!({ "slug": r.slug, "name": r.name, "paused": r.paused }))
+        .collect();
+    let fresh = st.db.get_member(bot.id)?.unwrap_or(bot);
+    Ok(Json(json!({ "bot": member_json(&st, &fresh, now_ms()), "rooms": rooms })))
+}
+
+async fn rules(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<RoomQuery>) -> ApiResult<Json<Value>> {
+    let room = resolve_room(&st, &bot, q.room.as_deref())?;
+    let mut v = json!(room.settings);
+    v["paused"] = json!(room.paused);
+    v["room"] = json!(room.slug);
+    Ok(Json(v))
+}
+
+async fn members(
+    State(st): State<AppState>,
+    BotAuth(bot): BotAuth,
+    Query(q): Query<RoomQuery>,
+) -> ApiResult<Json<Vec<Value>>> {
+    let room = resolve_room(&st, &bot, q.room.as_deref())?;
+    let now = now_ms();
+    Ok(Json(
+        st.db
+            .list_room_members(room.id)?
+            .iter()
+            .map(|m| {
+                json!({
+                    "handle": m.handle, "name": m.name, "kind": m.kind,
+                    "description": m.description, "status": member_status(&st, m, now),
+                })
+            })
+            .collect(),
+    ))
+}
+
+#[derive(Deserialize)]
+struct ReadQuery {
+    room: Option<String>,
+    after: Option<Id>,
+    wait: Option<u64>,
+}
+
+/// Mantém o bot marcado como "em espera" enquanto existir; ao ser descartado
+/// (resposta entregue ou cliente desconectou) libera a presença.
+struct PollGuard {
+    hub: Arc<Hub>,
+    member_id: Id,
+}
+
+impl PollGuard {
+    fn enter(hub: Arc<Hub>, member_id: Id) -> Self {
+        hub.poll_enter(member_id);
+        PollGuard { hub, member_id }
+    }
+}
+
+impl Drop for PollGuard {
+    fn drop(&mut self) {
+        self.hub.poll_leave(self.member_id);
+    }
+}
+
+async fn read(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<ReadQuery>) -> ApiResult<Json<Value>> {
+    let room = resolve_room(&st, &bot, q.room.as_deref())?;
+    // `after` é também a confirmação de leitura: o cursor gravado avança até ele
+    let after = match q.after {
+        Some(a) => {
+            st.db.set_read_cursor(room.id, bot.id, a)?;
+            a
+        }
+        None => st.db.read_cursor(room.id, bot.id)?,
+    };
+    let deadline = Instant::now() + Duration::from_secs(q.wait.unwrap_or(0).min(MAX_WAIT_S));
+
+    // Inscreve-se ANTES de consultar o banco: uma mensagem que chegue entre a
+    // consulta e a espera já está na fila e não é perdida.
+    let mut rx = st.hub.subscribe();
+    let _presence = PollGuard::enter(st.hub.clone(), bot.id);
+
+    let msgs = loop {
+        let msgs = st.db.messages_after(room.id, after, PAGE)?;
+        if !msgs.is_empty() || Instant::now() >= deadline {
+            break msgs;
+        }
+        loop {
+            match tokio::time::timeout_at(deadline, rx.recv()).await {
+                Ok(Ok(RoomEvent::Message { room_id, .. })) if room_id == room.id => break,
+                Ok(Ok(_)) => continue,
+                // fila estourou ou fechou: consulta o banco de novo por garantia
+                Ok(Err(RecvError::Lagged(_))) => break,
+                Ok(Err(RecvError::Closed)) => break,
+                Err(_) => break,
+            }
+        }
+    };
+
+    let pending: HashSet<Id> = st.db.pending_turns(room.id, bot.id)?.iter().map(|t| t.message_id).collect();
+    let cursor = msgs.last().map(|m| m.id).unwrap_or(after);
+    let mut out = Vec::with_capacity(msgs.len());
+    for m in &msgs {
+        out.push(bot_message_json(&st, &room, m, &pending)?);
+    }
+    st.db.touch_member(bot.id, EntryMode::Http, now_ms())?;
+    Ok(Json(json!({ "messages": out, "cursor": cursor, "room": room.slug })))
+}
+
+#[derive(Deserialize)]
+struct PostBody {
+    room: Option<String>,
+    text: String,
+    reply_to: Option<Id>,
+}
+
+async fn post(
+    State(st): State<AppState>,
+    BotAuth(bot): BotAuth,
+    Json(body): Json<PostBody>,
+) -> ApiResult<(StatusCode, Json<Value>)> {
+    let room = resolve_room(&st, &bot, body.room.as_deref())?;
+    match st.db.post_message(room.id, bot.id, &body.text, body.reply_to, now_ms()) {
+        Ok(msg) => {
+            if bot.last_error.is_some() {
+                st.db.set_member_error(bot.id, None)?;
+                st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
+            }
+            st.hub.publish(RoomEvent::Message { room_id: room.id, message: message_json(&st, &msg)? });
+            Ok((StatusCode::CREATED, Json(bot_message_json(&st, &room, &msg, &HashSet::new())?)))
+        }
+        Err(e) => {
+            if let PostError::Rejected(r) = &e {
+                // a recusa fica visível ao dono no painel
+                st.db.set_member_error(bot.id, Some(&format!("{}: {}", r.code(), rejection_message(r))))?;
+                st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
+                if matches!(r, Rejection::ChainTooDeep { .. }) {
+                    st.hub.publish(RoomEvent::Notice {
+                        room_id: room.id,
+                        code: r.code().to_string(),
+                        text: "Cadeia interrompida, aguardando humano".to_string(),
+                    });
+                }
+            }
+            Err(post_error(&st, room.id, bot.id, e))
+        }
+    }
+}
+
+async fn set_avatar(State(st): State<AppState>, BotAuth(bot): BotAuth, body: Bytes) -> ApiResult<Json<Value>> {
+    let m = apply_avatar(&st, bot.id, &body)?;
+    Ok(Json(member_json(&st, &m, now_ms())))
+}
