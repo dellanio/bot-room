@@ -56,7 +56,7 @@ function NewBotForm({ rooms, onCreated, onCancel, onError }: { rooms: Room[]; on
     setBusy(true);
     setTaken(false);
     try {
-      onCreated(await api.createBot(name.trim(), effective, description.trim(), roomIds));
+      onCreated(await api.createBot(name.trim(), effective, description.trim(), "other", roomIds));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) setTaken(true);
       else onError(err);

@@ -1,4 +1,4 @@
-import type { AuditEvent, Diag, InviteResult, Member, Message, Room, RoomSettings } from "./types";
+import type { AuditEvent, Diag, InviteResult, Member, Message, Provider, Room, RoomSettings } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -60,9 +60,9 @@ export const api = {
     call<void>("DELETE", `/api/v1/rooms/${roomId}/members/${memberId}`),
 
   bots: () => call<Member[]>("GET", "/api/v1/bots"),
-  createBot: (name: string, handle: string, description: string, room_ids?: number[]) =>
-    call<InviteResult>("POST", "/api/v1/bots", { name, handle, description, room_ids }),
-  updateBot: (id: number, patch: { name?: string; description?: string; paused?: boolean }) =>
+  createBot: (name: string, handle: string, description: string, provider: Provider, room_ids?: number[]) =>
+    call<InviteResult>("POST", "/api/v1/bots", { name, handle, description, provider, room_ids }),
+  updateBot: (id: number, patch: { name?: string; description?: string; paused?: boolean; provider?: Provider }) =>
     call<Member>("PATCH", `/api/v1/bots/${id}`, patch),
   deleteBot: (id: number) => call<void>("DELETE", `/api/v1/bots/${id}`),
   newInvite: (id: number) => call<InviteResult>("POST", `/api/v1/bots/${id}/token`),

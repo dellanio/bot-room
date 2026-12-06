@@ -20,6 +20,7 @@ const owner: Member = {
   last_seen_at: null,
   last_error: null,
   avatar_url: null,
+  provider: "other",
   created_at: 1,
   status: "human",
 };

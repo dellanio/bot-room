@@ -277,7 +277,7 @@ function BotStep({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.createBot(name.trim(), handle.value, ""));
+      setResult(await api.createBot(name.trim(), handle.value, "", "other"));
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
       setError(code === "handle_taken" ? t.bots.handleTaken : code === "invalid_handle" ? t.bots.handleInvalid : t.errors.generic);

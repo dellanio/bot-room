@@ -1,6 +1,9 @@
 export type MemberKind = "human" | "bot";
 export type MemberStatus = "human" | "online" | "away" | "paused" | "error" | "never_connected";
 
+/** Fabricante do bot; só muda a aparência. */
+export type Provider = "xai" | "anthropic" | "openai" | "google" | "dotz" | "muse" | "other";
+
 export interface Member {
   id: number;
   kind: MemberKind;
@@ -13,6 +16,7 @@ export interface Member {
   last_seen_at: number | null;
   last_error: string | null;
   avatar_url: string | null;
+  provider: Provider;
   created_at: number;
   status: MemberStatus;
   /** Só vem na lista de bots. */
@@ -25,6 +29,8 @@ export interface Author {
   name: string;
   kind: MemberKind;
   avatar_url: string | null;
+  /** Ausente em respostas de um hub antigo; vale como "other". */
+  provider?: Provider;
 }
 
 export type Audience = "all" | "nobody" | { members: number[] };

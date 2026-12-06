@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { hueOf, initials } from "../format";
 import { t } from "../strings";
-import type { MemberStatus } from "../types";
+import { ProviderIcon } from "../providers";
+import type { MemberStatus, Provider } from "../types";
 
 const PATHS: Record<string, ReactNode> = {
   send: <path d="M4 12l16-8-6 16-3-7-7-1z" />,
@@ -75,6 +76,58 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 17.2v.3" />
     </>
   ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
+    </>
+  ),
+  menu: (
+    <>
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
+    </>
+  ),
+  panel: (
+    <>
+      <rect x="3" y="4.5" width="18" height="15" rx="3" />
+      <path d="M15 4.5v15" />
+    </>
+  ),
+  sparkles: (
+    <>
+      <path d="M10 4l1.6 4.4L16 10l-4.4 1.6L10 16l-1.6-4.4L4 10l4.4-1.6L10 4z" />
+      <path d="M18 14l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8L18 14z" />
+    </>
+  ),
+  back: (
+    <>
+      <path d="M11 6l-6 6 6 6" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  hash: (
+    <>
+      <path d="M9 4L7 20" />
+      <path d="M17 4l-2 16" />
+      <path d="M4 9h16" />
+      <path d="M3.5 15h16" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7.5 3v5.5c0 4.4-3 7.9-7.5 9.5-4.5-1.6-7.5-5.1-7.5-9.5V6L12 3z" />
+      <path d="M9 12l2.2 2.2L15.2 10" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+      <path d="M10 8l-4 4 4 4" />
+      <path d="M6 12h10" />
+    </>
+  ),
 };
 
 export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {
@@ -96,21 +149,30 @@ export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; s
   );
 }
 
-/** Ícone do membro: a imagem enviada ou, sem ela, as iniciais sobre uma cor derivada do apelido. */
+/** Ícone do membro: a imagem enviada; sem ela, o ícone do fabricante; sem fabricante, as iniciais. */
 export function Avatar({
   name,
   handle,
   url,
   size = 36,
+  provider,
 }: {
   name: string;
   handle: string;
   url: string | null;
   size?: number;
+  provider?: Provider;
 }) {
   const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
   if (url) {
     return <img data-avatar className="avatar" src={url} alt="" style={style} width={size} height={size} />;
+  }
+  if (provider && provider !== "other") {
+    return (
+      <span className="avatar avatar-maker" data-provider={provider} style={style} aria-hidden="true">
+        <ProviderIcon provider={provider} size={Math.round(size * 0.62)} />
+      </span>
+    );
   }
   return (
     <span className="avatar avatar-initials" style={{ ...style, ["--hue" as string]: hueOf(handle) }} aria-hidden="true">
