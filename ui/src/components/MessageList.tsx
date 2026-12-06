@@ -28,13 +28,25 @@ function audienceLabel(m: Message, names: Record<number, string>): string | null
  * O texto é sempre renderizado como texto: nada que venha de uma mensagem vira
  * HTML. Bots são entrada não confiável.
  */
+/** Acima disto a mensagem aparece recolhida, para uma resposta enorme não esconder a conversa. */
+const LONG = 1500;
+
 function Body({ text, handles }: { text: string; handles: string[] }) {
+  const [open, setOpen] = useState(false);
+  const long = text.length > LONG;
   const parts = splitMentions(text, handles);
-  if (parts.length === 1 && !parts[0].mention) return <p className="msg-text">{text}</p>;
+  const plain = parts.length === 1 && !parts[0].mention;
   return (
-    <p className="msg-text">
-      {parts.map((p, i) => (p.mention ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
-    </p>
+    <>
+      <p className={`msg-text${long && !open ? " is-clamped" : ""}`}>
+        {plain ? text : parts.map((p, i) => (p.mention ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
+      </p>
+      {long ? (
+        <button type="button" className="btn btn-quiet msg-more" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {open ? t.room.showLess : t.room.showAll}
+        </button>
+      ) : null}
+    </>
   );
 }
 

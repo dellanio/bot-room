@@ -71,3 +71,19 @@ mod tests {
         assert!(!is_loopback("100.64.0.1".parse().unwrap()));
     }
 }
+
+/// Abre a porta do hub em todas as interfaces, mas só depois de conferir que
+/// ela está livre no loopback. No Windows, `0.0.0.0:P` abre mesmo com outro
+/// programa em `127.0.0.1:P`; o painel local cairia nesse outro programa.
+pub fn bind_hub(port: u16) -> std::io::Result<std::net::TcpListener> {
+    let busy = |e: std::io::Error| {
+        std::io::Error::new(
+            e.kind(),
+            format!("a porta {port} já está em uso nesta máquina ({e}). Feche o outro programa ou escolha outra porta com --port."),
+        )
+    };
+    drop(std::net::TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], port))).map_err(busy)?);
+    let listener = std::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).map_err(busy)?;
+    listener.set_nonblocking(true)?;
+    Ok(listener)
+}

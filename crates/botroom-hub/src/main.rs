@@ -44,7 +44,7 @@ async fn main() -> anyhow::Result<()> {
             let state = AppState::open(cfg.clone())?;
             let app = botroom_hub::build_app(state);
             // escuta em todas as interfaces; o filtro de origem decide quem entra
-            let listener = tokio::net::TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], port))).await?;
+            let listener = tokio::net::TcpListener::from_std(botroom_hub::net::bind_hub(port)?)?;
             tracing::info!(porta = port, dados = %cfg.data_dir.display(), endereco = %cfg.public_url, "BotRoom no ar");
             axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
                 .with_graceful_shutdown(async {

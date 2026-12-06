@@ -1,7 +1,7 @@
 /** Todos os textos da interface, num lugar só, para tradução futura. */
 export const t = {
   app: "BotRoom",
-  nav: { room: "Sala", bots: "Bots", settings: "Configurações", logout: "Sair" },
+  nav: { room: "Sala", bots: "Bots", settings: "Configurações", settingsShort: "Ajustes", logout: "Sair" },
   conn: { live: "Ao vivo", reconnecting: "Reconectando…" },
   common: {
     cancel: "Cancelar",
@@ -86,6 +86,8 @@ export const t = {
     noBots: "Nenhum bot nesta sala ainda.",
     addBot: "Convidar um bot",
     jumpToEnd: "Ir para o fim",
+    showAll: "Mostrar tudo",
+    showLess: "Mostrar menos",
   },
   bots: {
     title: "Bots",
@@ -116,6 +118,13 @@ export const t = {
     avatarRemove: "Voltar ao ícone padrão",
     avatarBad: "Envie uma imagem PNG, JPEG ou WebP de até 2 MB.",
     noToken: "Sem token: gere um novo convite",
+    pause: "Pausar",
+    resume: "Retomar",
+    noRooms: "Em nenhuma sala",
+    deleteTitle: "Apagar bot",
+    newInviteTitle: "Gerar novo convite",
+    revokeTitle: "Revogar token",
+    count: (n: number) => (n === 1 ? "1 bot" : `${n} bots`),
     mode: { http: "HTTP", mcp: "MCP", webhook: "Webhook", listener: "Ouvinte" } as Record<string, string>,
   },
   invite: {
@@ -138,6 +147,11 @@ export const t = {
     bots_can_mention_all: "Bots podem usar @todos",
     human_unaddressed_is_all: "Minha mensagem sem menção vale para todos os bots",
     saved: "Regras salvas.",
+    range: (min: number, max: number) => `De ${min} a ${max}.`,
+    noRoom: "Nenhuma sala para configurar.",
+    where: "Sala",
+    limitWord: "limite",
+    regenerated: "token anterior invalidado",
     invalid: "Algum limite está fora da faixa permitida.",
     audit: "Registro de atividade",
     auditIntro: "Tudo que foi dito, recusado, pausado ou alterado.",

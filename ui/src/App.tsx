@@ -37,7 +37,10 @@ function Shell({ me, onAuthLost }: { me: Member; onAuthLost: () => void }) {
               {t.nav.room}
             </NavLink>
             <NavLink to="/bots">{t.nav.bots}</NavLink>
-            <NavLink to="/config">{t.nav.settings}</NavLink>
+            <NavLink to="/config" aria-label={t.nav.settings}>
+              <span className="hide-narrow">{t.nav.settings}</span>
+              <span className="show-narrow" aria-hidden="true">{t.nav.settingsShort}</span>
+            </NavLink>
           </nav>
           <span className={`conn ${live.connected ? "conn-live" : "conn-off"}`} role="status">
             <span className="conn-dot" aria-hidden="true" />

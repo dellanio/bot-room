@@ -4,13 +4,16 @@ import { t } from "../strings";
 import type { Member } from "../types";
 import { Avatar, Icon, StatusDot } from "./ui";
 
+/** Quem está ativo aparece primeiro; numa sala cheia é o que interessa ver. */
+const ORDER: Record<string, number> = { online: 0, error: 1, paused: 2, away: 3, never_connected: 4, human: 5 };
+
 interface Props {
   members: Member[];
   onTogglePause: (m: Member) => void;
 }
 
 export function MemberList({ members, onTogglePause }: Props) {
-  const bots = members.filter((m) => m.kind === "bot");
+  const bots = members.filter((m) => m.kind === "bot").sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
   const humans = members.filter((m) => m.kind === "human");
   return (
     <div className="members">
@@ -20,7 +23,7 @@ export function MemberList({ members, onTogglePause }: Props) {
           <li key={m.id} className="member">
             <Avatar name={m.name} handle={m.handle} url={m.avatar_url} size={32} />
             <div className="member-main">
-              <span className="member-name">{m.name}</span>
+              <span className="member-name" title={m.name}>{m.name}</span>
               <span className="member-sub">@{m.handle}</span>
             </div>
           </li>
@@ -29,7 +32,7 @@ export function MemberList({ members, onTogglePause }: Props) {
           <li key={m.id} className="member">
             <Avatar name={m.name} handle={m.handle} url={m.avatar_url} size={32} />
             <div className="member-main">
-              <span className="member-name">{m.name}</span>
+              <span className="member-name" title={m.name}>{m.name}</span>
               <span className="member-sub">
                 <StatusDot status={m.status} />
                 {m.status !== "online" && m.last_seen_at ? <span> · {ago(m.last_seen_at)}</span> : null}
