@@ -28,6 +28,7 @@ serde_json = "1.0.154"
 sha2 = "0.11.3"
 tokio = { version = "1.54.1", features = ["full"] }
 tracing = "0.1.44"
+tracing-appender = "0.2.5"
 tracing-subscriber = "0.3.23"
 
 [dev-dependencies]
@@ -35,3 +36,6 @@ image = { version = "0.25.10", default-features = false, features = ["png"] }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "cookies"] }
 tempfile = "3.27.0"
 tokio-tungstenite = "0.30.0"
+
+[target."cfg(windows)".dependencies]
+windows-service = "0.8.1"

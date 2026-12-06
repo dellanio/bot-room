@@ -1,7 +1,6 @@
 use botroom_hub::config::{default_data_dir, default_public_url, Config, DEFAULT_PORT};
-use botroom_hub::state::AppState;
+use botroom_hub::service::{run_hub, ServiceCommand};
 use clap::{Parser, Subcommand};
-use std::net::SocketAddr;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -27,31 +26,34 @@ enum Command {
         #[arg(long)]
         allow_any_source: bool,
     },
+    /// Instala, remove e controla o serviço do Windows.
+    Service {
+        #[command(subcommand)]
+        command: ServiceCommand,
+    },
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
-    tracing_subscriber::fmt().init();
+fn main() -> anyhow::Result<()> {
     let Cli { command } = Cli::parse();
     match command {
         Command::Run { data_dir, port, public_url, allow_any_source } => {
+            tracing_subscriber::fmt().init();
             let cfg = Config {
                 data_dir: data_dir.unwrap_or_else(default_data_dir),
                 port,
                 public_url: public_url.unwrap_or_else(|| default_public_url(port)),
                 allow_any_source,
             };
-            let state = AppState::open(cfg.clone())?;
-            let app = botroom_hub::build_app(state);
-            // escuta em todas as interfaces; o filtro de origem decide quem entra
-            let listener = tokio::net::TcpListener::from_std(botroom_hub::net::bind_hub(port)?)?;
-            tracing::info!(porta = port, dados = %cfg.data_dir.display(), endereco = %cfg.public_url, "BotRoom no ar");
-            axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-                .with_graceful_shutdown(async {
-                    let _ = tokio::signal::ctrl_c().await;
-                })
-                .await?;
+            tokio::runtime::Runtime::new()?.block_on(run_hub(cfg, async {
+                let _ = tokio::signal::ctrl_c().await;
+            }))
         }
+        Command::Service { command } => match botroom_hub::service::dispatch(command) {
+            Ok(code) => std::process::exit(code),
+            Err(e) => {
+                eprintln!("Erro: {e}");
+                std::process::exit(1);
+            }
+        },
     }
-    Ok(())
 }
