@@ -19,6 +19,7 @@ pub fn routes() -> Router<AppState> {
         .route("/setup", get(setup_status).post(setup))
         .route("/session", post(login).delete(logout))
         .route("/session/local", post(login_local))
+        .route("/session/ticket", post(super::ticket::issue))
         .route("/me", get(me))
 }
 
@@ -33,7 +34,7 @@ struct SetupBody {
     password: String,
 }
 
-fn open_session(st: &AppState, ip: IpAddr, how: &str) -> ApiResult<HeaderMap> {
+pub(crate) fn open_session(st: &AppState, ip: IpAddr, how: &str) -> ApiResult<HeaderMap> {
     let now = now_ms();
     let token = st.db.create_session(now)?;
     st.db.log_event("owner_login", None, None, json!({ "from": ip.to_string(), "how": how }), now)?;
@@ -65,13 +66,13 @@ async fn setup(
     Ok((headers, Json(member_json(&st, &owner, now))))
 }
 
-fn throttled() -> ApiError {
+pub(crate) fn throttled() -> ApiError {
     ApiError::new(429, "too_many_attempts")
         .with_message("Muitas tentativas erradas. Aguarde um minuto e tente de novo.")
         .with_retry_after(60)
 }
 
-fn failed(st: &AppState, ip: IpAddr, how: &str) -> ApiResult<ApiError> {
+pub(crate) fn failed(st: &AppState, ip: IpAddr, how: &str) -> ApiResult<ApiError> {
     let now = now_ms();
     st.hub.login_failed(ip, how, now);
     st.db.log_event("owner_login_failed", None, None, json!({ "from": ip.to_string(), "how": how }), now)?;

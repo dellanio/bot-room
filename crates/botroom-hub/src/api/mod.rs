@@ -3,6 +3,7 @@ pub mod bots;
 pub mod events;
 pub mod rooms;
 pub mod setup;
+pub mod ticket;
 
 use crate::error::ApiError;
 use crate::state::AppState;

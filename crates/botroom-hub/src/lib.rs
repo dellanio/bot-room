@@ -68,6 +68,7 @@ pub fn build_app(state: AppState) -> Router {
         .route("/healthz", get(healthz))
         .route("/invite/{code}", get(invite_page))
         .route("/avatars/{file}", get(avatar_file))
+        .route("/enter", get(api::ticket::enter))
         .route("/ws", get(ws::handler))
         .nest("/api/v1", api::router())
         .nest("/bot/v1", botapi::router())

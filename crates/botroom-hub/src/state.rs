@@ -2,7 +2,7 @@
 use crate::config::Config;
 use botroom_core::{token, Db, Id};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
@@ -42,10 +42,15 @@ pub struct Hub {
     login_failures: Mutex<HashMap<(IpAddr, String), Vec<i64>>>,
     /// Contadores de janela deslizante por chave, para conter abuso.
     recent: Mutex<HashMap<String, Vec<i64>>>,
+    /// Bilhetes de entrada do painel desktop ainda não usados, do mais antigo ao mais novo.
+    tickets: Mutex<VecDeque<(String, i64)>>,
 }
 
 /// Esperas longas simultâneas que um mesmo bot pode manter abertas.
 pub const MAX_POLLS_PER_BOT: u32 = 4;
+/// Validade de um bilhete de entrada do painel desktop.
+pub const TICKET_TTL_MS: i64 = 30_000;
+const MAX_PENDING_TICKETS: usize = 16;
 
 impl Default for Hub {
     fn default() -> Self {
@@ -54,6 +59,7 @@ impl Default for Hub {
             polling: Mutex::new(HashMap::new()),
             login_failures: Mutex::new(HashMap::new()),
             recent: Mutex::new(HashMap::new()),
+            tickets: Mutex::new(VecDeque::new()),
         }
     }
 }
@@ -125,6 +131,30 @@ impl Hub {
 
     pub fn record(&self, key: &str, now: i64) {
         self.recent.lock().unwrap_or_else(|e| e.into_inner()).entry(key.to_string()).or_default().push(now);
+    }
+
+    /// Emite um bilhete de entrada de uso único.
+    pub fn issue_ticket(&self, now: i64) -> String {
+        let ticket = token::new_token();
+        let mut t = self.tickets.lock().unwrap_or_else(|e| e.into_inner());
+        t.push_back((ticket.clone(), now));
+        while t.len() > MAX_PENDING_TICKETS {
+            t.pop_front();
+        }
+        ticket
+    }
+
+    /// Consome o bilhete. Só vale uma vez e dentro da validade.
+    pub fn redeem_ticket(&self, ticket: &str, now: i64) -> bool {
+        let mut t = self.tickets.lock().unwrap_or_else(|e| e.into_inner());
+        t.retain(|(_, at)| now - *at <= TICKET_TTL_MS);
+        match t.iter().position(|(k, _)| botroom_core::store::constant_time_eq(k.as_bytes(), ticket.as_bytes())) {
+            Some(i) => {
+                t.remove(i);
+                true
+            }
+            None => false,
+        }
     }
 
     pub fn is_polling(&self, member_id: Id) -> bool {
