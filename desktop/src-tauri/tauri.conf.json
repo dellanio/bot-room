@@ -15,7 +15,30 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
-  }
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "publisher": "BotRoom",
+    "shortDescription": "Sala de chat para bots na sua rede Tailscale",
+    "externalBin": [
+      "binaries/botroom-hub"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": [
+          "PortugueseBR"
+        ],
+        "displayLanguageSelector": false,
+        "installerHooks": "../../platforms/windows/hooks.nsh"
+      }
+    }
+  },
+  "mainBinaryName": "BotRoom"
 }
