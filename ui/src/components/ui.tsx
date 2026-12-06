@@ -1,0 +1,141 @@
+import type { ReactNode } from "react";
+import { hueOf, initials } from "../format";
+import { t } from "../strings";
+import type { MemberStatus } from "../types";
+
+const PATHS: Record<string, ReactNode> = {
+  send: <path d="M4 12l16-8-6 16-3-7-7-1z" />,
+  pause: (
+    <>
+      <path d="M8 5v14" />
+      <path d="M16 5v14" />
+    </>
+  ),
+  play: <path d="M7 5l12 7-12 7V5z" />,
+  copy: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+    </>
+  ),
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  plus: (
+    <>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </>
+  ),
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+      <path d="M16 4.6a3.5 3.5 0 0 1 0 6.8" />
+      <path d="M18 14.5a6.5 6.5 0 0 1 3.5 5.5" />
+    </>
+  ),
+  x: (
+    <>
+      <path d="M6 6l12 12" />
+      <path d="M18 6L6 18" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M4 7h16" />
+      <path d="M9 7V4h6v3" />
+      <path d="M6.5 7l1 13h9l1-13" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="9" cy="10" r="1.5" />
+      <path d="M21 16l-5-5-8 8" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l9-9" />
+      <path d="M16 7l3 3" />
+    </>
+  ),
+  down: <path d="M6 9l6 6 6-6" />,
+  alert: (
+    <>
+      <path d="M12 4l9 16H3l9-16z" />
+      <path d="M12 10v4" />
+      <path d="M12 17.2v.3" />
+    </>
+  ),
+};
+
+export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; size?: number }) {
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+/** Ícone do membro: a imagem enviada ou, sem ela, as iniciais sobre uma cor derivada do apelido. */
+export function Avatar({
+  name,
+  handle,
+  url,
+  size = 36,
+}: {
+  name: string;
+  handle: string;
+  url: string | null;
+  size?: number;
+}) {
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
+  if (url) {
+    return <img data-avatar className="avatar" src={url} alt="" style={style} width={size} height={size} />;
+  }
+  return (
+    <span className="avatar avatar-initials" style={{ ...style, ["--hue" as string]: hueOf(handle) }} aria-hidden="true">
+      {initials(name)}
+    </span>
+  );
+}
+
+export function StatusDot({ status, label = true }: { status: MemberStatus; label?: boolean }) {
+  return (
+    <span className={`status status-${status}`}>
+      <span className="status-dot" aria-hidden="true" />
+      {label ? t.status[status] : <span className="sr-only">{t.status[status]}</span>}
+    </span>
+  );
+}
+
+export function Spinner() {
+  return <span className="spinner" role="status" aria-label={t.common.loading} />;
+}
+
+/** Linha de verificação do assistente: verde, vermelha ou em andamento. */
+export function Check({ state, title, children }: { state: "ok" | "fail" | "pending"; title: string; children?: ReactNode }) {
+  return (
+    <li className={`check check-${state}`}>
+      <span className="check-mark" aria-hidden="true">
+        {state === "ok" ? <Icon name="check" size={14} /> : state === "fail" ? <Icon name="x" size={14} /> : <span className="spinner spinner-sm" />}
+      </span>
+      <div>
+        <strong>{title}</strong>
+        {children ? <div className="check-detail">{children}</div> : null}
+      </div>
+    </li>
+  );
+}

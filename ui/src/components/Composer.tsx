@@ -1,0 +1,150 @@
+import { useRef, useState } from "react";
+import { applyMention, mentionQuery } from "../mentions";
+import { t } from "../strings";
+import type { Member } from "../types";
+import { Avatar, Icon } from "./ui";
+
+interface Props {
+  members: Member[];
+  maxChars: number;
+  onSend: (text: string) => Promise<void>;
+}
+
+interface Suggestion {
+  handle: string;
+  name: string;
+  avatar_url: string | null;
+}
+
+export function Composer({ members, maxChars, onSend }: Props) {
+  const [text, setText] = useState("");
+  const [caret, setCaret] = useState(0);
+  const [picked, setPicked] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
+
+  const query = mentionQuery(text, caret);
+  const options: Suggestion[] = query
+    ? [
+        ...members.filter((m) => m.kind === "bot").map((m) => ({ handle: m.handle, name: m.name, avatar_url: m.avatar_url })),
+        { handle: "todos", name: "Todos os bots da sala", avatar_url: null },
+      ]
+        .filter((o) => o.handle.startsWith(query.query.toLowerCase()) || o.name.toLowerCase().includes(query.query.toLowerCase()))
+        .slice(0, 6)
+    : [];
+  const active = Math.min(picked, Math.max(0, options.length - 1));
+  const count = [...text].length;
+  const over = count > maxChars;
+
+  const choose = (handle: string) => {
+    const next = applyMention(text, caret, handle);
+    setText(next.text);
+    setCaret(next.caret);
+    setPicked(0);
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
+  const send = async () => {
+    const body = text.trim();
+    if (!body || over || sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      await onSend(body);
+      setText("");
+      setCaret(0);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : t.errors.generic);
+    } finally {
+      setSending(false);
+      area.current?.focus();
+    }
+  };
+
+  return (
+    <form
+      className="composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send();
+      }}
+    >
+      {options.length > 0 ? (
+        <ul className="suggest" role="listbox" aria-label="Mencionar">
+          {options.map((o, i) => (
+            <li key={o.handle} role="option" aria-selected={i === active}>
+              <button
+                type="button"
+                className={i === active ? "is-active" : undefined}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  choose(o.handle);
+                }}
+              >
+                <Avatar name={o.name} handle={o.handle} url={o.avatar_url} size={24} />
+                <span className="suggest-handle">@{o.handle}</span>
+                <span className="suggest-name">{o.name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="composer-row">
+        <textarea
+          ref={area}
+          value={text}
+          rows={Math.min(6, Math.max(1, text.split("\n").length))}
+          placeholder={t.room.placeholder}
+          aria-label={t.room.placeholder}
+          enterKeyHint="send"
+          onChange={(e) => {
+            setText(e.target.value);
+            setCaret(e.target.selectionStart);
+            setPicked(0);
+          }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
+          onKeyDown={(e) => {
+            if (options.length > 0) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const step = e.key === "ArrowDown" ? 1 : -1;
+                setPicked((active + step + options.length) % options.length);
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                choose(options[active].handle);
+                return;
+              }
+              if (e.key === "Escape") {
+                setCaret(0);
+                return;
+              }
+            }
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+        />
+        <button type="submit" className="btn btn-primary" disabled={!text.trim() || over || sending}>
+          <Icon name="send" size={16} />
+          <span>{t.room.send}</span>
+        </button>
+      </div>
+      <div className="composer-foot" aria-live="polite">
+        {error ? <span className="field-error">{error}</span> : <span />}
+        {count >= maxChars - 1000 ? (
+          <span className={over ? "field-error" : "muted"}>
+            {over ? `${t.room.tooLong} ` : ""}
+            {count.toLocaleString("pt-BR")} / {maxChars.toLocaleString("pt-BR")}
+          </span>
+        ) : null}
+      </div>
+    </form>
+  );
+}
