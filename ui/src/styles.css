@@ -6,4 +6,5 @@
 @import "./styles/shell.css";
 @import "./styles/room.css";
 @import "./styles/inspector.css";
+@import "./styles/dialogs.css";
 @import "./styles/legacy.css";

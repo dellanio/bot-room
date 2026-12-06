@@ -8,11 +8,13 @@ interface ModalProps {
   onClose: () => void;
   /** Falso para diálogos que não devem sumir com Esc (o convite aparece uma vez só). */
   dismissable?: boolean;
+  /** Diálogo largo, de duas colunas (o convite). */
+  wide?: boolean;
   children: ReactNode;
 }
 
 /** Diálogo modal nativo: foco preso, Esc e leitores de tela por conta do navegador. */
-export function Modal({ title, onClose, dismissable = true, children }: ModalProps) {
+export function Modal({ title, onClose, dismissable = true, wide = false, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -32,7 +34,7 @@ export function Modal({ title, onClose, dismissable = true, children }: ModalPro
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={`modal${wide ? " modal-wide" : ""}`}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();

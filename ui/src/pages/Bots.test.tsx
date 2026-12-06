@@ -152,4 +152,25 @@ describe("Bots", () => {
     await waitFor(() => expect(server.wrote()).toEqual([{ method: "DELETE", url: "/api/v1/bots/5" }]));
     expect(await screen.findByText(t.bots.empty)).toBeInTheDocument();
   });
+
+  it("editar troca o fabricante", async () => {
+    const calls: { method: string; url: string; body?: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        calls.push({ method, url, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
+        if (method === "GET" && url === "/api/v1/bots") return new Response(JSON.stringify([grok]));
+        if (method === "GET" && url === "/api/v1/rooms") return new Response(JSON.stringify([room]));
+        if (method === "PATCH" && url === "/api/v1/bots/5") return new Response(JSON.stringify({ ...grok, provider: "google" }));
+        return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    show();
+    await user.click(await screen.findByRole("button", { name: `${t.bots.edit} Grok Bot` }));
+    await user.click(screen.getByRole("radio", { name: "Google" }));
+    await user.click(screen.getByRole("button", { name: t.common.save }));
+    await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ provider: "google", name: "Grok Bot" }));
+  });
 });

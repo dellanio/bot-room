@@ -176,6 +176,7 @@ export const t = {
     newInviteTitle: "Gerar novo convite",
     revokeTitle: "Revogar token",
     count: (n: number) => (n === 1 ? "1 bot" : `${n} bots`),
+    provider: "Fabricante",
     mode: { http: "HTTP", mcp: "MCP", webhook: "Webhook", listener: "Ouvinte" } as Record<string, string>,
   },
   inspector: {
@@ -204,6 +205,7 @@ export const t = {
     copy: "Copiar convite",
     copyToken: "Copiar token",
     done: "Já entreguei",
+    pending: "O convite aparece aqui depois que o bot for criado. O token é mostrado uma única vez.",
   },
   settings: {
     title: "Configurações",

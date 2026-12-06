@@ -39,16 +39,6 @@ fieldset.field > legend { font-weight: 550; font-size: 0.875rem; padding: 0; mar
 .audit td:last-child { color: var(--text-2); overflow-wrap: anywhere; min-width: 12rem; }
 .filter { width: auto; }
 
-dialog.modal {
-  width: min(100% - 2rem, 38rem); max-height: min(100dvh - 2rem, 46rem);
-  padding: 1.25rem; color: var(--text); background: var(--solid);
-  border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow);
-}
-dialog.modal::backdrop { background: rgba(2,3,8,0.7); }
-.modal-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.875rem; }
-.modal-head h2 { margin-right: auto; font-size: 1.125rem; overflow-wrap: anywhere; min-width: 0; }
-
-
 /* ---------- telas estreitas ---------- */
 @media (max-width: 34rem) {
   .hide-narrow { display: none; }

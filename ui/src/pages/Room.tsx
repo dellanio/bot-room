@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { Composer } from "../components/Composer";
 import { Drawer } from "../components/Drawer";
 import { Inspector } from "../components/Inspector";
+import { InviteModal } from "../components/InviteModal";
 import { MessageList } from "../components/MessageList";
 import { Rail } from "../components/Rail";
 import { RoomList } from "../components/RoomList";
@@ -31,7 +32,7 @@ export function Room() {
   const [inspectorOn, setInspectorOn] = useStored("botroom.inspector", true);
   const [error, setError] = useState<string | null>(null);
   const layout = useLayout();
-  const navigate = useNavigate();
+  const [inviting, setInviting] = useState(false);
 
   // mudou a arrumação da tela: nenhuma gaveta fica aberta por cima da nova
   useEffect(() => {
@@ -165,7 +166,7 @@ export function Room() {
   const invite = () => {
     setRoomsOpen(false);
     setInspectorOpen(false);
-    navigate("/bots");
+    setInviting(true);
   };
 
   const narrow = layout === "narrow";
@@ -295,6 +296,7 @@ export function Room() {
           )}
         </div>
       </div>
+      {inviting ? <InviteModal roomId={roomId} onClose={() => setInviting(false)} /> : null}
     </div>
   );
 }

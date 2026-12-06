@@ -1,0 +1,55 @@
+/* Diálogos: confirmação, convite de um bot existente e o convite em duas colunas. */
+dialog.modal {
+  width: min(100% - 2rem, 38rem); max-height: min(100dvh - 2rem, 46rem);
+  padding: 1.25rem; color: var(--text);
+  background: rgba(11, 14, 23, 0.92);
+  -webkit-backdrop-filter: blur(32px) saturate(160%); backdrop-filter: blur(32px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.13); border-radius: var(--r-panel); box-shadow: var(--shadow-modal);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+dialog.modal::backdrop { background: rgba(2, 3, 8, 0.7); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+dialog.modal-wide { width: min(100% - 2rem, 55rem); }
+.modal-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.modal-head h2 { margin-right: auto; font-size: 1.125rem; overflow-wrap: anywhere; min-width: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.modal[open] { animation: modal-in 200ms var(--ease); }
+  @keyframes modal-in { from { opacity: 0; scale: 0.97; } }
+}
+@media (prefers-reduced-transparency: reduce) { dialog.modal { background: var(--solid); } }
+
+.invite-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1.25rem; align-items: start; }
+.invite-form { display: grid; gap: 0.875rem; }
+.invite-side { display: grid; gap: 0.875rem; min-width: 0; }
+.invite-pending {
+  display: grid; justify-items: center; align-content: center; gap: 0.75rem; text-align: center;
+  min-height: 16rem; padding: 1.5rem; color: var(--text-2); font-size: 0.875rem;
+  border: 1px dashed var(--glass-border-strong); border-radius: var(--r-card); background: rgba(0, 0, 0, 0.2);
+}
+.invite-pending .icon { color: var(--accent-text); }
+.invite-pending p { max-width: 28ch; }
+
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.field > legend { font-weight: 550; font-size: 0.8125rem; color: var(--text-2); padding: 0; margin-bottom: 0.4rem; }
+.maker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: 0.5rem; }
+.maker-option {
+  display: grid; justify-items: center; gap: 0.3rem; padding: 0.6rem 0.25rem; min-height: 4rem;
+  font-size: 0.75rem; font-weight: 550; color: var(--text-2); text-align: center;
+  background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: var(--radius);
+  cursor: pointer; touch-action: manipulation;
+  transition: background 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+.maker-option.is-current {
+  color: var(--text);
+  background: color-mix(in srgb, var(--maker) 14%, transparent);
+  border-color: color-mix(in srgb, var(--maker) 55%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.maker-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.maker-picker:disabled .maker-option { opacity: 0.55; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) { .maker-option:not(.is-current):hover { background: var(--glass-hover); color: var(--text); } }
+
+@media (max-width: 47.5rem) {
+  .invite-cols { grid-template-columns: minmax(0, 1fr); }
+  .invite-pending { min-height: 0; padding: 1rem; grid-auto-flow: column; justify-items: start; text-align: left; }
+  .invite-pending p { max-width: none; }
+}

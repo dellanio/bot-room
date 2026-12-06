@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api";
 import { ConfirmDialog, InviteDialog } from "../components/InviteDialog";
+import { InviteModal } from "../components/InviteModal";
+import { ProviderPicker } from "../components/ProviderPicker";
 import { Avatar, Icon, Spinner, StatusDot } from "../components/ui";
 import { useApp } from "../context";
 import { ago, fullTime } from "../format";
-import { isValidHandle, suggestHandle } from "../mentions";
 import { t } from "../strings";
 import type { InviteResult, Member, Room } from "../types";
 
@@ -33,92 +34,10 @@ function RoomChecks({ rooms, value, onChange }: { rooms: Room[]; value: number[]
   );
 }
 
-function NewBotForm({ rooms, onCreated, onCancel, onError }: { rooms: Room[]; onCreated: (r: InviteResult) => void; onCancel: () => void; onError: (e: unknown) => void }) {
-  const [name, setName] = useState("");
-  const [handle, setHandle] = useState("");
-  const [touched, setTouched] = useState(false);
-  const [description, setDescription] = useState("");
-  const [roomIds, setRoomIds] = useState<number[]>(() => rooms.slice(0, 1).map((r) => r.id));
-  const [tried, setTried] = useState(false);
-  const [taken, setTaken] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const hintId = useId();
-  const errId = useId();
-
-  const effective = touched ? handle : suggestHandle(name);
-  const invalid = !isValidHandle(effective);
-  const showInvalid = invalid && (tried || (touched && handle !== ""));
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setTried(true);
-    if (busy || !name.trim() || invalid) return;
-    setBusy(true);
-    setTaken(false);
-    try {
-      onCreated(await api.createBot(name.trim(), effective, description.trim(), "other", roomIds));
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setTaken(true);
-      else onError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="form-panel" onSubmit={submit} noValidate>
-      <div className="form-grid">
-        <label className="field">
-          <span>{t.bots.name}</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.bots.namePlaceholder} maxLength={60} autoFocus required />
-        </label>
-        <div className="field">
-          <label className="field">
-            <span>{t.bots.handle}</span>
-            <span className="input-prefix">
-              <span aria-hidden="true">@</span>
-              <input
-                value={effective}
-                onChange={(e) => {
-                  setTouched(true);
-                  setTaken(false);
-                  setHandle(e.target.value);
-                }}
-                maxLength={32}
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                aria-invalid={showInvalid || taken}
-                aria-describedby={`${hintId} ${errId}`}
-              />
-            </span>
-          </label>
-          <small id={hintId}>{t.bots.handleHint}</small>
-          <span id={errId} className="field-error" role="alert">
-            {showInvalid ? t.bots.handleInvalid : taken ? t.bots.handleTaken : ""}
-          </span>
-        </div>
-      </div>
-      <label className="field">
-        <span>{t.bots.description}</span>
-        <input value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t.bots.descriptionPlaceholder} maxLength={300} />
-      </label>
-      {rooms.length > 1 ? <RoomChecks rooms={rooms} value={roomIds} onChange={setRoomIds} /> : null}
-      <div className="actions">
-        <button type="button" className="btn btn-quiet" onClick={onCancel}>
-          {t.common.cancel}
-        </button>
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          {t.bots.create}
-        </button>
-      </div>
-    </form>
-  );
-}
-
 function EditBotForm({ bot, rooms, onDone, onCancel, onError }: { bot: Member; rooms: Room[]; onDone: () => void; onCancel: () => void; onError: (e: unknown) => void }) {
   const [name, setName] = useState(bot.name);
   const [description, setDescription] = useState(bot.description);
+  const [provider, setProvider] = useState(bot.provider);
   const [roomIds, setRoomIds] = useState<number[]>(bot.rooms ?? []);
   const [busy, setBusy] = useState(false);
 
@@ -127,7 +46,7 @@ function EditBotForm({ bot, rooms, onDone, onCancel, onError }: { bot: Member; r
     if (busy || !name.trim()) return;
     setBusy(true);
     try {
-      await api.updateBot(bot.id, { name: name.trim(), description: description.trim() });
+      await api.updateBot(bot.id, { name: name.trim(), description: description.trim(), provider });
       const before = bot.rooms ?? [];
       await Promise.all([
         ...roomIds.filter((id) => !before.includes(id)).map((id) => api.addToRoom(id, bot.id)),
@@ -143,6 +62,7 @@ function EditBotForm({ bot, rooms, onDone, onCancel, onError }: { bot: Member; r
 
   return (
     <form className="form-panel bot-edit" onSubmit={submit}>
+      <ProviderPicker value={provider} onChange={setProvider} />
       <label className="field">
         <span>{t.bots.name}</span>
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} required autoFocus />
@@ -255,11 +175,9 @@ export function Bots() {
             <h1>{t.bots.title}</h1>
             <p className="muted">{t.bots.intro}</p>
           </div>
-          {creating ? null : (
-            <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
-              <Icon name="plus" size={16} /> {t.bots.new}
-            </button>
-          )}
+          <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+            <Icon name="plus" size={16} /> {t.bots.new}
+          </button>
         </header>
 
         {error ? (
@@ -268,30 +186,15 @@ export function Bots() {
           </p>
         ) : null}
 
-        {creating ? (
-          <NewBotForm
-            rooms={rooms}
-            onCancel={() => setCreating(false)}
-            onError={fail}
-            onCreated={(r) => {
-              setCreating(false);
-              setInvite(r);
-              void load();
-            }}
-          />
-        ) : null}
-
         {bots === null ? (
           <Spinner />
         ) : bots.length === 0 ? (
-          creating ? null : (
-            <p className="empty">{t.bots.empty}</p>
-          )
+          <p className="empty">{t.bots.empty}</p>
         ) : (
           <ul className="bot-list" aria-label={t.bots.count(bots.length)}>
             {bots.map((b) => (
               <li key={b.id} className="bot">
-                <Avatar name={b.name} handle={b.handle} url={b.avatar_url} size={44} />
+                <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} size={44} />
                 <div className="bot-main">
                   <div className="bot-title">
                     <strong>{b.name}</strong>
@@ -363,6 +266,15 @@ export function Bots() {
         <input ref={fileInput} type="file" accept={AVATAR_TYPES.join(",")} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
       </div>
 
+      {creating ? (
+        <InviteModal
+          roomId={Number(localStorage.getItem("botroom.room")) || null}
+          onClose={() => {
+            setCreating(false);
+            void load();
+          }}
+        />
+      ) : null}
       {invite ? <InviteDialog name={invite.bot.name} invite={invite.invite} inviteNoToken={invite.invite_no_token} token={invite.token} onClose={() => setInvite(null)} /> : null}
       {confirm ? (
         <ConfirmDialog
