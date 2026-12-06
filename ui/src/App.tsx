@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BrowserRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { api, ApiError } from "./api";
-import { Spinner } from "./components/ui";
+import { TopBar } from "./components/TopBar";
+import { Icon, Spinner } from "./components/ui";
 import { AppContext } from "./context";
 import { useLive } from "./live";
 import { Bots } from "./pages/Bots";
@@ -23,41 +24,28 @@ function Shell({ me, onAuthLost }: { me: Member; onAuthLost: () => void }) {
   const [live, dispatch] = useLive();
   const ctx = useMemo(() => ({ live, dispatch, me, onAuthLost }), [live, dispatch, me, onAuthLost]);
 
-  const logout = () => {
-    api.logout().finally(onAuthLost);
-  };
+  // até a tela de gerência existir, as páginas antigas ganham só a barra com "voltar"
+  const page = (el: React.ReactNode) => (
+    <div className="app">
+      <TopBar
+        start={
+          <Link className="btn btn-quiet" to="/">
+            <Icon name="back" size={16} /> <span className="hide-narrow">{t.shell.back}</span>
+          </Link>
+        }
+      />
+      {el}
+    </div>
+  );
 
   return (
     <AppContext.Provider value={ctx}>
-      <div className="shell">
-        <header className="topbar">
-          <span className="brand">{t.app}</span>
-          <nav className="tabs" aria-label="Principal">
-            <NavLink to="/" end>
-              {t.nav.room}
-            </NavLink>
-            <NavLink to="/bots">{t.nav.bots}</NavLink>
-            <NavLink to="/config" aria-label={t.nav.settings}>
-              <span className="hide-narrow">{t.nav.settings}</span>
-              <span className="show-narrow" aria-hidden="true">{t.nav.settingsShort}</span>
-            </NavLink>
-          </nav>
-          <span className={`conn ${live.connected ? "conn-live" : "conn-off"}`} role="status">
-            <span className="conn-dot" aria-hidden="true" />
-            <span className="hide-narrow">{live.connected ? t.conn.live : t.conn.reconnecting}</span>
-            <span className="sr-only show-narrow">{live.connected ? t.conn.live : t.conn.reconnecting}</span>
-          </span>
-          <button type="button" className="btn btn-quiet" onClick={logout}>
-            {t.nav.logout}
-          </button>
-        </header>
-        <Routes>
-          <Route path="/" element={<Room />} />
-          <Route path="/bots" element={<Bots />} />
-          <Route path="/config" element={<Settings />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </div>
+      <Routes>
+        <Route path="/" element={<Room />} />
+        <Route path="/bots" element={page(<Bots />)} />
+        <Route path="/config" element={page(<Settings />)} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </AppContext.Provider>
   );
 }

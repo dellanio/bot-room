@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { Composer } from "../components/Composer";
+import { Drawer } from "../components/Drawer";
 import { MemberList } from "../components/MemberList";
 import { MessageList } from "../components/MessageList";
+import { Rail } from "../components/Rail";
+import { RoomList } from "../components/RoomList";
+import { TopBar } from "../components/TopBar";
 import { Icon } from "../components/ui";
 import { useApp } from "../context";
+import { useLayout, useStored } from "../hooks";
 import { t } from "../strings";
-import type { Member, Room as RoomT } from "../types";
+import type { Member, Provider, Room as RoomT } from "../types";
 
 const PAGE = 50;
 
@@ -16,10 +22,32 @@ export function Room() {
   const [roomId, setRoomId] = useState<number | null>(() => Number(localStorage.getItem("botroom.room")) || null);
   const [members, setMembers] = useState<Member[]>([]);
   const [hasOlder, setHasOlder] = useState<Record<number, boolean>>({});
-  const [drawer, setDrawer] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [newName, setNewName] = useState("");
+  const [bots, setBots] = useState<Member[]>([]);
+  const [maker, setMaker] = useState<Provider | null>(null);
+  const [roomsOpen, setRoomsOpen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectorOn, setInspectorOn] = useStored("botroom.inspector", true);
   const [error, setError] = useState<string | null>(null);
+  const layout = useLayout();
+  const navigate = useNavigate();
+
+  // mudou a arrumação da tela: nenhuma gaveta fica aberta por cima da nova
+  useEffect(() => {
+    setRoomsOpen(false);
+    setInspectorOpen(false);
+  }, [layout]);
+
+  // todos os bots cadastrados, para o trilho saber quais fabricantes existem
+  useEffect(() => {
+    let alive = true;
+    api
+      .bots()
+      .then((list) => alive && setBots(list))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [live.botsVersion]);
 
   const fail = useCallback(
     (e: unknown) => {
@@ -116,99 +144,117 @@ export function Room() {
       .catch(fail);
   };
 
-  const createRoom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newName.trim()) return;
+  const createRoom = async (name: string) => {
     try {
-      const r = await api.createRoom(newName.trim());
+      const r = await api.createRoom(name);
       setRooms((list) => [...list, r]);
       setRoomId(r.id);
-      setNewName("");
-      setCreating(false);
     } catch (err) {
       fail(err);
+      throw err;
     }
   };
 
+  const pickRoom = (id: number) => {
+    setRoomId(id);
+    setRoomsOpen(false);
+  };
+
+  const invite = () => {
+    setRoomsOpen(false);
+    setInspectorOpen(false);
+    navigate("/bots");
+  };
+
+  const narrow = layout === "narrow";
+  const toggleInspector = () => (layout === "wide" ? setInspectorOn(!inspectorOn) : setInspectorOpen((v) => !v));
+
   return (
-    <div className="room">
-      <nav className="room-rooms" aria-label={t.room.rooms}>
-        <h2>{t.room.rooms}</h2>
-        <ul>
-          {rooms.map((r) => (
-            <li key={r.id}>
-              <button type="button" className={`room-link${r.id === roomId ? " is-current" : ""}`} aria-current={r.id === roomId ? "page" : undefined} onClick={() => setRoomId(r.id)}>
+    <div className="app">
+      <TopBar
+        start={
+          narrow ? (
+            <button type="button" className="btn btn-icon" onClick={() => setRoomsOpen(true)} aria-label={t.shell.showRooms} title={t.shell.showRooms}>
+              <Icon name="menu" />
+            </button>
+          ) : null
+        }
+        end={
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={toggleInspector}
+            aria-label={t.shell.toggleInspector}
+            title={t.shell.toggleInspector}
+            aria-pressed={layout === "wide" ? inspectorOn : undefined}
+          >
+            <Icon name="panel" size={17} />
+          </button>
+        }
+      />
+      <div className="workspace">
+        {narrow ? null : <Rail bots={bots} selected={maker} onSelect={setMaker} onInvite={invite} />}
+        <div className="cols">
+          <Drawer side="left" modal={narrow} open={roomsOpen} onClose={() => setRoomsOpen(false)} label={t.room.rooms}>
+            <RoomList
+              rooms={rooms}
+              roomId={roomId}
+              onPick={pickRoom}
+              onCreate={createRoom}
+              header={narrow ? <Rail bots={bots} selected={maker} onSelect={setMaker} onInvite={invite} compact /> : null}
+              footer={
+                narrow ? (
+                  <div className="rooms-extra">
+                    <button type="button" className="btn btn-wide" onClick={invite}>
+                      <Icon name="plus" size={16} /> {t.room.addBot}
+                    </button>
+                    <Link className="btn btn-quiet btn-wide" to="/bots">
+                      <Icon name="gear" size={16} /> {t.shell.manage}
+                    </Link>
+                  </div>
+                ) : null
+              }
+            />
+          </Drawer>
+
+          <section className="col col-chat glass-panel" aria-label={room?.name ?? t.nav.room}>
+            <header className="room-head">
+              <h1 className="room-title">
                 <span className="room-hash" aria-hidden="true">
                   #
                 </span>
-                <span className="room-name">{r.name}</span>
-                {r.paused ? <Icon name="pause" size={14} /> : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-        {creating ? (
-          <form onSubmit={createRoom} className="room-new">
-            <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t.room.newRoomName} aria-label={t.room.newRoomName} maxLength={60} autoFocus />
-            <div className="actions">
-              <button type="button" className="btn btn-quiet" onClick={() => setCreating(false)}>
-                {t.common.cancel}
-              </button>
-              <button type="submit" className="btn btn-primary" disabled={!newName.trim()}>
-                {t.room.create}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <button type="button" className="btn btn-quiet" onClick={() => setCreating(true)}>
-            <Icon name="plus" size={16} /> {t.room.newRoom}
-          </button>
-        )}
-      </nav>
-
-      <section className="room-chat" aria-label={room?.name ?? t.nav.room}>
-        <header className="room-head">
-          <select className="room-select" value={roomId ?? ""} onChange={(e) => setRoomId(Number(e.target.value))} aria-label={t.room.rooms}>
-            {rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <h1 className="room-title">{room?.name ?? ""}</h1>
-          <div className="room-head-actions">
-            {room ? (
-              <button type="button" className={`btn ${room.paused ? "btn-warn" : ""}`} onClick={toggleRoomPause} aria-pressed={room.paused}>
-                <Icon name={room.paused ? "play" : "pause"} size={16} />
-                <span className="hide-narrow">{room.paused ? t.room.resumeRoom : t.room.pauseRoom}</span>
-              </button>
+                {room?.name ?? ""}
+              </h1>
+              <div className="room-head-actions">
+                {room ? (
+                  <button type="button" className={`btn ${room.paused ? "btn-warn" : ""}`} onClick={toggleRoomPause} aria-pressed={room.paused}>
+                    <Icon name={room.paused ? "play" : "pause"} size={16} />
+                    <span className="hide-narrow">{room.paused ? t.room.resumeRoom : t.room.pauseRoom}</span>
+                  </button>
+                ) : null}
+              </div>
+            </header>
+            {room?.paused ? (
+              <p className="banner banner-warn" role="status">
+                <Icon name="pause" size={15} /> {t.room.roomPaused}
+              </p>
             ) : null}
-            <button type="button" className="btn btn-icon room-members-toggle" onClick={() => setDrawer(true)} aria-label={t.room.showMembers}>
-              <Icon name="users" />
-            </button>
-          </div>
-        </header>
-        {room?.paused ? (
-          <p className="banner banner-warn" role="status">
-            <Icon name="pause" size={15} /> {t.room.roomPaused}
-          </p>
-        ) : null}
-        {error ? (
-          <p className="banner banner-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} />
-        <Composer members={members} maxChars={room?.settings.max_message_chars ?? 8000} onSend={send} />
-      </section>
+            {error ? (
+              <p className="banner banner-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} />
+            <Composer members={members} maxChars={room?.settings.max_message_chars ?? 8000} onSend={send} />
+          </section>
 
-      <aside className={`room-members${drawer ? " is-open" : ""}`} aria-label={t.room.members}>
-        <button type="button" className="btn btn-icon drawer-close" onClick={() => setDrawer(false)} aria-label={t.common.close}>
-          <Icon name="x" />
-        </button>
-        <MemberList members={members} onTogglePause={togglePause} />
-      </aside>
-      {drawer ? <button type="button" className="scrim" aria-label={t.common.close} onClick={() => setDrawer(false)} /> : null}
+          {layout === "wide" && !inspectorOn ? null : (
+            <Drawer side="right" modal={layout !== "wide"} open={inspectorOpen} onClose={() => setInspectorOpen(false)} label={t.shell.inspector}>
+              <MemberList members={members} onTogglePause={togglePause} />
+            </Drawer>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
