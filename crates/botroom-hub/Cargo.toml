@@ -1,0 +1,36 @@
+[package]
+name = "botroom-hub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "botroom_hub"
+path = "src/lib.rs"
+
+[[bin]]
+name = "botroom-hub"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+axum = { version = "0.8.9", features = ["ws", "macros"] }
+botroom-core = { path = "../botroom-core" }
+clap = { version = "4.6.10", features = ["derive"] }
+futures-util = "0.3.34"
+gethostname = "1.1.0"
+hex = "0.4.3"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
+mime_guess = "2.0.5"
+rust-embed = { version = "8.14.0", features = ["interpolate-folder-path"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11.3"
+tokio = { version = "1.54.1", features = ["full"] }
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"
+
+[dev-dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "cookies"] }
+tempfile = "3.27.0"
+tokio-tungstenite = "0.30.0"
