@@ -1,0 +1,10 @@
+target/
+node_modules/
+ui/dist/
+dist/
+*.db
+*.db-wal
+*.db-shm
+.env
+data/
+.superpowers/
