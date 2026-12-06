@@ -50,7 +50,11 @@ async fn avatar_file(State(st): State<AppState>, Path(file): Path<String>) -> Re
         .await
         .map_err(|_| ApiError::not_found())?;
     Ok((
-        [(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")],
+        [
+            (header::CONTENT_TYPE, "image/png"),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
         bytes,
     )
         .into_response())
@@ -66,6 +70,7 @@ pub fn build_app(state: AppState) -> Router {
         .nest("/api/v1", api::router())
         .nest("/bot/v1", botapi::router())
         .fallback(assets::serve)
+        .layer(middleware::from_fn(net::same_origin))
         .layer(middleware::from_fn_with_state(state.clone(), net::source_filter))
         .with_state(state)
 }

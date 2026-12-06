@@ -145,6 +145,14 @@ fn post(
             )?;
             if let Rejection::ChainTooDeep { limit } = rej {
                 log_event(&tx, "chain_stopped", Some(author_id), Some(room_id), json!({ "limit": limit }), now)?;
+                // As vezes deste bot que já estão no limite nunca poderão ser
+                // respondidas. Se ficassem pendentes, um bot que responde sem
+                // `reply_to` cairia nelas para sempre, mesmo depois de o dono falar.
+                tx.execute(
+                    "UPDATE turns SET answered_by = 0 WHERE member_id = ?1 AND answered_by IS NULL AND message_id IN \
+                     (SELECT id FROM messages WHERE room_id = ?2 AND depth >= ?3)",
+                    params![author_id, room_id, limit],
+                )?;
             }
             tx.commit()?;
             return Err(PostError::Rejected(rej));

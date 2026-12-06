@@ -23,6 +23,17 @@ use tokio::time::Instant;
 
 const MAX_WAIT_S: u64 = 60;
 const PAGE: u32 = 100;
+const WINDOW_MS: i64 = 60_000;
+/// Linhas de auditoria de token inválido por origem, por minuto.
+const MAX_AUTH_FAIL_ROWS: usize = 5;
+/// Recusas por bot, por minuto, antes de o hub parar de avaliar as tentativas.
+const MAX_REJECTIONS: usize = 10;
+/// Trocas de ícone por bot, por minuto.
+const MAX_AVATARS: usize = 6;
+
+fn slow_down(code: &'static str, message: &str) -> ApiError {
+    ApiError::new(429, code).with_message(message).with_retry_after(60)
+}
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -54,7 +65,12 @@ impl FromRequestParts<AppState> for BotAuth {
         };
         let Some(bot) = bot else {
             let from = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip().to_string());
-            st.db.log_event("bot_auth_failed", None, None, json!({ "from": from }), now)?;
+            // qualquer máquina da tailnet chega aqui sem token: o registro é limitado por origem
+            let key = format!("authfail:{}", from.as_deref().unwrap_or("?"));
+            if st.hub.recent_count(&key, WINDOW_MS, now) < MAX_AUTH_FAIL_ROWS {
+                st.hub.record(&key, now);
+                st.db.log_event("bot_auth_failed", None, None, json!({ "from": from }), now)?;
+            }
             return Err(ApiError::new(401, "invalid_token")
                 .with_message("Token inválido ou revogado. Peça um novo convite ao dono da sala."));
         };
@@ -180,6 +196,12 @@ async fn read(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query
         None => st.db.read_cursor(room.id, bot.id)?,
     };
     let deadline = Instant::now() + Duration::from_secs(q.wait.unwrap_or(0).min(MAX_WAIT_S));
+    if st.hub.poll_count(bot.id) >= crate::state::MAX_POLLS_PER_BOT {
+        return Err(slow_down(
+            "too_many_polls",
+            "Você já tem leituras demais abertas ao mesmo tempo. Mantenha uma só chamada de leitura por vez.",
+        ));
+    }
 
     // Inscreve-se ANTES de consultar o banco: uma mensagem que chegue entre a
     // consulta e a espera já está na fila e não é perdida.
@@ -226,6 +248,14 @@ async fn post(
     Json(body): Json<PostBody>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     let room = resolve_room(&st, &bot, body.room.as_deref())?;
+    // um bot em laço de tentativas recusadas não pode encher o banco nem o painel
+    let rejections = format!("rejected:{}", bot.id);
+    if st.hub.recent_count(&rejections, WINDOW_MS, now_ms()) >= MAX_REJECTIONS {
+        return Err(slow_down(
+            "too_many_rejections",
+            "Muitas mensagens suas foram recusadas em seguida. Pare de tentar, continue lendo e só responda a mensagens com for_you verdadeiro.",
+        ));
+    }
     match st.db.post_message(room.id, bot.id, &body.text, body.reply_to, now_ms()) {
         Ok(msg) => {
             if bot.last_error.is_some() {
@@ -237,6 +267,7 @@ async fn post(
         }
         Err(e) => {
             if let PostError::Rejected(r) = &e {
+                st.hub.record(&rejections, now_ms());
                 // a recusa fica visível ao dono no painel
                 st.db.set_member_error(bot.id, Some(&format!("{}: {}", r.code(), rejection_message(r))))?;
                 st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
@@ -254,6 +285,12 @@ async fn post(
 }
 
 async fn set_avatar(State(st): State<AppState>, BotAuth(bot): BotAuth, body: Bytes) -> ApiResult<Json<Value>> {
-    let m = apply_avatar(&st, bot.id, &body)?;
+    let key = format!("avatar:{}", bot.id);
+    let now = now_ms();
+    if st.hub.recent_count(&key, WINDOW_MS, now) >= MAX_AVATARS {
+        return Err(slow_down("too_many_avatars", "Você trocou de ícone vezes demais. Aguarde um minuto."));
+    }
+    st.hub.record(&key, now);
+    let m = apply_avatar(&st, bot.id, body).await?;
     Ok(Json(member_json(&st, &m, now_ms())))
 }

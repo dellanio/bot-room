@@ -37,7 +37,7 @@ fn open_session(st: &AppState, ip: IpAddr, how: &str) -> ApiResult<HeaderMap> {
     let now = now_ms();
     let token = st.db.create_session(now)?;
     st.db.log_event("owner_login", None, None, json!({ "from": ip.to_string(), "how": how }), now)?;
-    st.hub.login_succeeded(ip);
+    st.hub.login_succeeded(ip, how);
     let mut headers = HeaderMap::new();
     set_session_cookie(&mut headers, &token);
     Ok(headers)
@@ -73,7 +73,7 @@ fn throttled() -> ApiError {
 
 fn failed(st: &AppState, ip: IpAddr, how: &str) -> ApiResult<ApiError> {
     let now = now_ms();
-    st.hub.login_failed(ip, now);
+    st.hub.login_failed(ip, how, now);
     st.db.log_event("owner_login_failed", None, None, json!({ "from": ip.to_string(), "how": how }), now)?;
     Ok(ApiError::unauthorized())
 }
@@ -88,10 +88,15 @@ async fn login(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Json(body): Json<LoginBody>,
 ) -> ApiResult<(HeaderMap, Json<Value>)> {
-    if st.hub.login_blocked(addr.ip(), now_ms()) {
+    if st.hub.login_blocked(addr.ip(), "password", now_ms()) {
         return Err(throttled());
     }
-    if !st.db.verify_owner_password(&body.password)? {
+    // a derivação da senha é cara de propósito: fora das threads que atendem a rede
+    let db = st.db.clone();
+    let ok = tokio::task::spawn_blocking(move || db.verify_owner_password(&body.password))
+        .await
+        .map_err(|_| ApiError::new(500, "internal"))??;
+    if !ok {
         return Err(failed(&st, addr.ip(), "password")?);
     }
     Ok((open_session(&st, addr.ip(), "password")?, Json(json!({ "ok": true }))))
@@ -109,7 +114,7 @@ async fn login_local(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Json(body): Json<LocalBody>,
 ) -> ApiResult<(HeaderMap, Json<Value>)> {
-    if st.hub.login_blocked(addr.ip(), now_ms()) {
+    if st.hub.login_blocked(addr.ip(), "local_secret", now_ms()) {
         return Err(throttled());
     }
     let ok = is_loopback(addr.ip())

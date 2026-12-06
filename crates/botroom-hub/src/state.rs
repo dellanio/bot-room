@@ -39,8 +39,13 @@ const LOGIN_MAX_FAILURES: usize = 5;
 pub struct Hub {
     tx: broadcast::Sender<RoomEvent>,
     polling: Mutex<HashMap<Id, u32>>,
-    login_failures: Mutex<HashMap<IpAddr, Vec<i64>>>,
+    login_failures: Mutex<HashMap<(IpAddr, String), Vec<i64>>>,
+    /// Contadores de janela deslizante por chave, para conter abuso.
+    recent: Mutex<HashMap<String, Vec<i64>>>,
 }
+
+/// Esperas longas simultâneas que um mesmo bot pode manter abertas.
+pub const MAX_POLLS_PER_BOT: u32 = 4;
 
 impl Default for Hub {
     fn default() -> Self {
@@ -48,6 +53,7 @@ impl Default for Hub {
             tx: broadcast::channel(1024).0,
             polling: Mutex::new(HashMap::new()),
             login_failures: Mutex::new(HashMap::new()),
+            recent: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -96,14 +102,41 @@ impl Hub {
         }
     }
 
+    pub fn poll_count(&self, member_id: Id) -> u32 {
+        self.polling.lock().unwrap_or_else(|e| e.into_inner()).get(&member_id).copied().unwrap_or(0)
+    }
+
+    /// Quantas vezes `key` foi registrada na última janela.
+    pub fn recent_count(&self, key: &str, window_ms: i64, now: i64) -> usize {
+        let mut r = self.recent.lock().unwrap_or_else(|e| e.into_inner());
+        match r.get_mut(key) {
+            Some(list) => {
+                list.retain(|t| *t > now - window_ms);
+                if list.is_empty() {
+                    r.remove(key);
+                    0
+                } else {
+                    list.len()
+                }
+            }
+            None => 0,
+        }
+    }
+
+    pub fn record(&self, key: &str, now: i64) {
+        self.recent.lock().unwrap_or_else(|e| e.into_inner()).entry(key.to_string()).or_default().push(now);
+    }
+
     pub fn is_polling(&self, member_id: Id) -> bool {
         self.polling.lock().unwrap_or_else(|e| e.into_inner()).contains_key(&member_id)
     }
 
-    /// Verdadeiro se este endereço errou a senha vezes demais no último minuto.
-    pub fn login_blocked(&self, ip: IpAddr, now: i64) -> bool {
+    /// Verdadeiro se este endereço errou vezes demais no último minuto por
+    /// este caminho de entrada (`how`). Os caminhos têm contadores separados:
+    /// quem erra o segredo local não tranca a entrada por senha.
+    pub fn login_blocked(&self, ip: IpAddr, how: &str, now: i64) -> bool {
         let mut f = self.login_failures.lock().unwrap_or_else(|e| e.into_inner());
-        match f.get_mut(&ip) {
+        match f.get_mut(&(ip, how.to_string())) {
             Some(list) => {
                 list.retain(|t| *t > now - LOGIN_WINDOW_MS);
                 list.len() >= LOGIN_MAX_FAILURES
@@ -112,13 +145,13 @@ impl Hub {
         }
     }
 
-    pub fn login_failed(&self, ip: IpAddr, now: i64) {
+    pub fn login_failed(&self, ip: IpAddr, how: &str, now: i64) {
         let mut f = self.login_failures.lock().unwrap_or_else(|e| e.into_inner());
-        f.entry(ip).or_default().push(now);
+        f.entry((ip, how.to_string())).or_default().push(now);
     }
 
-    pub fn login_succeeded(&self, ip: IpAddr) {
-        self.login_failures.lock().unwrap_or_else(|e| e.into_inner()).remove(&ip);
+    pub fn login_succeeded(&self, ip: IpAddr, how: &str) {
+        self.login_failures.lock().unwrap_or_else(|e| e.into_inner()).remove(&(ip, how.to_string()));
     }
 }
 
@@ -149,6 +182,11 @@ impl AppState {
                 s
             }
         };
+        // Quem lê este arquivo entra no painel sem senha: só o dono do
+        // arquivo, administradores e o sistema podem ler.
+        if let Err(e) = make_private(&secret_path) {
+            tracing::warn!(arquivo = %secret_path.display(), erro = %e, "não consegui restringir o acesso ao segredo do painel");
+        }
         Ok(AppState {
             db: Arc::new(db),
             cfg: Arc::new(cfg),
@@ -156,4 +194,30 @@ impl AppState {
             panel_secret: Arc::new(panel_secret),
         })
     }
+}
+
+#[cfg(unix)]
+fn make_private(path: &std::path::Path) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+}
+
+/// Remove a herança de permissões da pasta (em `C:\ProgramData` ela dá
+/// leitura a todos os usuários) e deixa só dono, Administradores e SYSTEM.
+#[cfg(windows)]
+fn make_private(path: &std::path::Path) -> std::io::Result<()> {
+    let out = std::process::Command::new("icacls")
+        .arg(path)
+        .args(["/inheritance:r", "/grant:r", "*S-1-3-4:F", "*S-1-5-32-544:F", "*S-1-5-18:F"])
+        .output()?;
+    if out.status.success() {
+        Ok(())
+    } else {
+        Err(std::io::Error::other(String::from_utf8_lossy(&out.stderr).trim().to_string()))
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn make_private(_path: &std::path::Path) -> std::io::Result<()> {
+    Ok(())
 }

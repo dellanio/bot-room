@@ -168,10 +168,25 @@ async fn revoke(State(st): State<AppState>, _s: OwnerSession, Path(id): Path<Id>
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Apaga do disco um ícone que nenhum membro usa mais.
+fn remove_unused_avatar(st: &AppState, file: Option<&str>) {
+    let Some(file) = file else { return };
+    if crate::avatar::is_valid_file_name(file) && !st.db.avatar_in_use(file).unwrap_or(true) {
+        let _ = std::fs::remove_file(crate::avatar::avatars_dir(&st.cfg.data_dir).join(file));
+    }
+}
+
 /// Grava o ícone de um membro e avisa quem está assistindo.
-pub fn apply_avatar(st: &AppState, member_id: Id, bytes: &[u8]) -> ApiResult<Member> {
-    let file = store_avatar(&st.cfg.data_dir, bytes).map_err(avatar_error)?;
+pub async fn apply_avatar(st: &AppState, member_id: Id, bytes: Bytes) -> ApiResult<Member> {
+    let before = st.db.get_member(member_id)?.ok_or_else(ApiError::not_found)?.avatar;
+    // decodificar e redimensionar é trabalho pesado: fora das threads da rede
+    let dir = st.cfg.data_dir.clone();
+    let file = tokio::task::spawn_blocking(move || store_avatar(&dir, &bytes))
+        .await
+        .map_err(|_| ApiError::new(500, "internal"))?
+        .map_err(avatar_error)?;
     st.db.set_member_avatar(member_id, Some(&file))?;
+    remove_unused_avatar(st, before.as_deref());
     st.hub.publish(RoomEvent::MemberStatus { member_id });
     st.hub.publish(RoomEvent::BotsChanged);
     st.db.get_member(member_id)?.ok_or_else(ApiError::not_found)
@@ -184,13 +199,14 @@ async fn set_avatar(
     body: Bytes,
 ) -> ApiResult<Json<Value>> {
     st.db.get_member(id)?.ok_or_else(ApiError::not_found)?;
-    let m = apply_avatar(&st, id, &body)?;
+    let m = apply_avatar(&st, id, body).await?;
     Ok(Json(member_json(&st, &m, now_ms())))
 }
 
 async fn clear_avatar(State(st): State<AppState>, _s: OwnerSession, Path(id): Path<Id>) -> ApiResult<Json<Value>> {
-    st.db.get_member(id)?.ok_or_else(ApiError::not_found)?;
+    let before = st.db.get_member(id)?.ok_or_else(ApiError::not_found)?.avatar;
     st.db.set_member_avatar(id, None)?;
+    remove_unused_avatar(&st, before.as_deref());
     st.hub.publish(RoomEvent::MemberStatus { member_id: id });
     st.hub.publish(RoomEvent::BotsChanged);
     let m = st.db.get_member(id)?.ok_or_else(ApiError::not_found)?;

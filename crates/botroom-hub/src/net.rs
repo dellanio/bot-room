@@ -87,3 +87,28 @@ pub fn bind_hub(port: u16) -> std::io::Result<std::net::TcpListener> {
     listener.set_nonblocking(true)?;
     Ok(listener)
 }
+
+/// Recusa pedidos que mudam estado, e a conexão ao vivo, quando vêm de uma
+/// página de outra origem. O cookie `SameSite=Strict` não basta: outra porta
+/// da mesma máquina conta como o mesmo "site", e um bot local pode servir uma
+/// página ali.
+pub async fn same_origin(req: Request, next: Next) -> Response {
+    use axum::http::header::{HOST, ORIGIN};
+    use axum::http::Method;
+    let path = req.uri().path();
+    let guarded = path == "/ws"
+        || (path.starts_with("/api/v1/") && !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS));
+    if guarded {
+        if let Some(origin) = req.headers().get(ORIGIN) {
+            let origin = origin.to_str().unwrap_or("");
+            let origin_host = origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://"));
+            let host = req.headers().get(HOST).and_then(|h| h.to_str().ok());
+            if origin_host.is_none() || origin_host != host {
+                return ApiError::new(403, "bad_origin")
+                    .with_message("Este pedido veio de outra página. Abra o painel pelo endereço do BotRoom.")
+                    .into_response();
+            }
+        }
+    }
+    next.run(req).await
+}

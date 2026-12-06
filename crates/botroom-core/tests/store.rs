@@ -345,3 +345,18 @@ fn config_roundtrip() {
     db.config_set("k", "v2").unwrap();
     assert_eq!(db.config_get("k").unwrap().as_deref(), Some("v2"));
 }
+
+#[test]
+fn chain_stopped_turn_does_not_block_later_replies() {
+    let f = fixture();
+    // a cadeia para com grok tentando a 7ª resposta: a vez dele fica sem resposta
+    let (_, r) = ping_pong(&f, T0);
+    assert_eq!(r, Rejection::ChainTooDeep { limit: 6 });
+    assert!(f.db.pending_turns(f.room, f.grok).unwrap().is_empty(), "vez que não pode ser respondida é encerrada");
+
+    let later = T0 + 600_000;
+    f.db.post_message(f.room, f.dono, "@grok continue", None, later).unwrap();
+    // sem reply_to, como um bot simples faria
+    let m = f.db.post_message(f.room, f.grok, "continuando", None, later + 1).unwrap();
+    assert_eq!(m.depth, 1);
+}

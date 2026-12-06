@@ -283,6 +283,11 @@ impl Db {
         })
     }
 
+    /// Verdadeiro se algum membro ainda usa este arquivo de ícone.
+    pub fn avatar_in_use(&self, file: &str) -> Result<bool> {
+        self.with(|c| Ok(c.query_row("SELECT EXISTS(SELECT 1 FROM members WHERE avatar = ?1)", [file], |r| r.get(0))?))
+    }
+
     pub fn set_member_avatar(&self, id: Id, file: Option<&str>) -> Result<()> {
         self.with(|c| {
             c.execute("UPDATE members SET avatar = ?1 WHERE id = ?2", params![file, id])?;
