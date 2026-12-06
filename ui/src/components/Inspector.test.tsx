@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { t } from "../strings";
 import { Providers, bot, fakeFetch, json, owner, room, type Call } from "../test-utils";
@@ -90,6 +91,46 @@ describe("Inspector", () => {
     expect(name).toHaveAttribute("aria-invalid", "true");
     await user.type(name, "Código{Enter}");
     await waitFor(() => expect(s.wrote()).toEqual([{ method: "PATCH", url: "/api/v1/rooms/1", body: { name: "Código" } }]));
+  });
+
+  it("mudar o tamanho de mensagem e logo um deslizante não desfaz o tamanho", async () => {
+    const s = server();
+    const user = userEvent.setup();
+    function Live() {
+      const [r, setR] = useState<Room>(room);
+      return <Inspector room={r} members={[owner, grok]} highlight={null} onTogglePause={vi.fn()} onRoomSaved={setR} onInvite={vi.fn()} onError={vi.fn()} />;
+    }
+    render(
+      <Providers>
+        <Live />
+      </Providers>,
+    );
+    const size = screen.getByRole("spinbutton", { name: t.settings.max_message_chars });
+    await user.clear(size);
+    await user.type(size, "12000");
+    // sai do campo (grava o tamanho) e mexe no deslizante antes de a resposta chegar
+    fireEvent.blur(size);
+    fireEvent.change(screen.getByRole("slider", { name: t.inspector.chain }), { target: { value: "9" } });
+    await waitFor(() => expect(s.wrote()).toHaveLength(2));
+    expect(s.wrote()[1].body).toEqual({ settings: { ...room.settings, max_message_chars: 12000, max_chain_depth: 9 } });
+    expect(size).toHaveValue(12000);
+  });
+
+  it("fechar o painel logo depois de mexer no deslizante ainda grava o limite", async () => {
+    const s = server();
+    const props = {
+      room: room as Room | null, members: [owner, grok], highlight: null,
+      onTogglePause: vi.fn(), onRoomSaved: vi.fn(), onInvite: vi.fn(), onError: vi.fn(),
+    };
+    const view = render(
+      <Providers>
+        <Inspector {...props} />
+      </Providers>,
+    );
+    fireEvent.change(screen.getByRole("slider", { name: t.inspector.chain }), { target: { value: "3" } });
+    view.unmount();
+    await waitFor(() => expect(s.wrote()).toHaveLength(1));
+    expect(s.wrote()[0].body).toEqual({ settings: { ...room.settings, max_chain_depth: 3 } });
   });
 
   it("tamanho de mensagem fora da faixa não é gravado", async () => {

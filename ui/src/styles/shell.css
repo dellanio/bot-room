@@ -90,7 +90,7 @@ a.rail-action { border-style: solid; border-color: transparent; }
 .rooms-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .rooms-head h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
 .count-pill { padding: 0.1rem 0.55rem; font: 500 0.6875rem var(--mono); color: var(--text-2); white-space: nowrap; }
-.rooms-list { display: grid; gap: 0.25rem; align-content: start; overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1; margin: 0 -0.25rem; padding: 0 0.25rem; }
+.rooms-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-content: start; overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1; margin: 0 -0.25rem; padding: 0 0.25rem; }
 .room-link {
   display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem;
   font: inherit; font-weight: 500; text-align: left; color: var(--text-2);

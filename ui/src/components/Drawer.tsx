@@ -14,7 +14,8 @@ interface Props {
 
 /**
  * Coluna lateral. Em tela larga é um painel fixo; em tela menor é um diálogo
- * modal nativo, que já prende o foco, fecha com Esc e devolve o foco ao fechar.
+ * modal nativo, que já prende o foco e fecha com Esc; ao fechar, o foco volta
+ * para o botão que a abriu.
  */
 export function Drawer({ side, modal, open, onClose, label, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -23,6 +24,8 @@ export function Drawer({ side, modal, open, onClose, label, children }: Props) {
   useEffect(() => {
     const d = ref.current;
     if (!shown || !d) return;
+    // quem tinha o foco ao abrir: o diálogo sai da tela antes de poder devolvê-lo sozinho
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     if (typeof d.showModal === "function") {
       if (!d.open) d.showModal();
     } else {
@@ -30,6 +33,7 @@ export function Drawer({ side, modal, open, onClose, label, children }: Props) {
     }
     return () => {
       if (typeof d.close === "function" && d.open) d.close();
+      if (opener?.isConnected && (document.activeElement === document.body || !document.activeElement?.isConnected)) opener.focus();
     };
   }, [shown]);
 

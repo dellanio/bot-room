@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { Room } from "../pages/Room";
 import { t } from "../strings";
@@ -63,6 +64,29 @@ describe("casca", () => {
     const dialog = screen.getByRole("dialog", { name: "Salas" });
     await user.click(within(dialog).getByRole("button", { name: t.common.close }));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("fechar a gaveta devolve o foco ao botão que a abriu", async () => {
+    const user = userEvent.setup();
+    function Page() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            abrir
+          </button>
+          <Drawer side="left" modal open={open} onClose={() => setOpen(false)} label="Salas">
+            <p>conteúdo</p>
+          </Drawer>
+        </>
+      );
+    }
+    render(<Page />);
+    const opener = screen.getByRole("button", { name: "abrir" });
+    await user.click(opener);
+    await user.click(within(screen.getByRole("dialog", { name: "Salas" })).getByRole("button", { name: t.common.close }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
   });
 
   it("gaveta modal fechada não deixa nada na tela", () => {

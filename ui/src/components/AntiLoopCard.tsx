@@ -15,6 +15,11 @@ const FLAGS = ["bots_can_mention_all", "human_unaddressed_is_all"] as const;
 /** Espera depois do último movimento antes de gravar: arrastar não vira dezenas de gravações. */
 const SETTLE_MS = 400;
 
+/** Só as chaves deste cartão: o tamanho de mensagem é do cartão da sala e não pode ser regravado daqui. */
+function own(s: RoomSettings): Partial<RoomSettings> {
+  return Object.fromEntries([...SLIDERS.map((sl) => sl.key), ...FLAGS].map((k) => [k, s[k]]));
+}
+
 interface Props {
   room: Room;
   onSaved: (r: Room) => void;
@@ -44,7 +49,9 @@ export function AntiLoopCard({ room, onSaved, onError }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room.id, serverKey]);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // painel fechado (ou sala trocada) com gravação à espera: grava já, em vez de perder o limite
+  const flush = useRef<() => void>(() => undefined);
+  useEffect(() => () => flush.current(), []);
 
   useEffect(() => {
     if (state !== "saved") return;
@@ -57,7 +64,7 @@ export function AntiLoopCard({ room, onSaved, onError }: Props) {
     const sent = latest.current;
     busy.current++;
     try {
-      const r = await api.updateRoom(server.current.id, { settings: sent });
+      const r = await api.updateRoom(server.current.id, { settings: { ...server.current.settings, ...own(sent) } });
       onSaved(r);
       if (latest.current === sent) setState("saved");
     } catch (e) {
@@ -71,6 +78,12 @@ export function AntiLoopCard({ room, onSaved, onError }: Props) {
     } finally {
       busy.current--;
     }
+  };
+
+  flush.current = () => {
+    if (timer.current === undefined) return;
+    window.clearTimeout(timer.current);
+    void save();
   };
 
   const change = (patch: Partial<RoomSettings>, wait: number) => {
