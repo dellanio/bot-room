@@ -32,7 +32,7 @@ CREATE TABLE rooms(id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT 
 CREATE TABLE members(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL,
   handle TEXT UNIQUE NOT NULL COLLATE NOCASE, description TEXT NOT NULL DEFAULT '',
   paused INTEGER NOT NULL DEFAULT 0, token_hash TEXT UNIQUE, invite_code TEXT UNIQUE,
-  bound_node TEXT, entry_mode TEXT, last_seen_at INTEGER, last_error TEXT, avatar TEXT,
+  bound_node TEXT, entry_mode TEXT, last_seen_at INTEGER, last_error TEXT, avatar TEXT, deleted_at INTEGER,
   created_at INTEGER NOT NULL);
 CREATE TABLE room_members(room_id INTEGER NOT NULL REFERENCES rooms ON DELETE CASCADE,
   member_id INTEGER NOT NULL REFERENCES members ON DELETE CASCADE,

@@ -1,0 +1,347 @@
+use botroom_core::rules::Rejection;
+use botroom_core::store::PostError;
+use botroom_core::*;
+use std::sync::Arc;
+
+const T0: i64 = 1_700_000_000_000;
+
+struct Fx {
+    db: Db,
+    room: Id,
+    dono: Id,
+    grok: Id,
+    muse: Id,
+}
+
+fn populate(db: Db) -> Fx {
+    let room = db.ensure_default_room(T0).unwrap().id;
+    let dono = db.create_human("Dono", "dono", T0).unwrap().id;
+    let grok = db.create_bot("Grok Bot", "grok", "", T0).unwrap().member.id;
+    let muse = db.create_bot("Muse", "muse", "", T0).unwrap().member.id;
+    for m in [dono, grok, muse] {
+        db.add_to_room(room, m, T0).unwrap();
+    }
+    Fx { db, room, dono, grok, muse }
+}
+
+fn fixture() -> Fx {
+    populate(Db::open_in_memory().unwrap())
+}
+
+fn rejected(r: std::result::Result<Message, PostError>) -> Rejection {
+    match r {
+        Err(PostError::Rejected(r)) => r,
+        other => panic!("esperava recusa, veio {other:?}"),
+    }
+}
+
+#[test]
+fn human_message_gives_every_bot_a_turn() {
+    let f = fixture();
+    let m = f.db.post_message(f.room, f.dono, "oi", None, T0).unwrap();
+    assert_eq!(m.audience, Audience::All);
+    for bot in [f.grok, f.muse] {
+        let p = f.db.pending_turns(f.room, bot).unwrap();
+        assert_eq!(p.len(), 1);
+        assert_eq!((p[0].message_id, p[0].depth), (m.id, 0));
+    }
+    assert!(f.db.pending_turns(f.room, f.dono).unwrap().is_empty());
+}
+
+#[test]
+fn bot_answers_once_per_addressed_message() {
+    let f = fixture();
+    f.db.post_message(f.room, f.dono, "oi", None, T0).unwrap();
+    let r = f.db.post_message(f.room, f.grok, "olá", None, T0 + 1).unwrap();
+    assert_eq!(r.depth, 1);
+    assert_eq!(rejected(f.db.post_message(f.room, f.grok, "de novo", None, T0 + 2)), Rejection::NoTurn);
+}
+
+#[test]
+fn bot_mention_passes_the_turn() {
+    let f = fixture();
+    f.db.post_message(f.room, f.dono, "@grok oi", None, T0).unwrap();
+    assert!(f.db.pending_turns(f.room, f.muse).unwrap().is_empty());
+    let g = f.db.post_message(f.room, f.grok, "@muse e você?", None, T0 + 1).unwrap();
+    assert_eq!(g.audience, Audience::Members(vec![f.muse]));
+    let p = f.db.pending_turns(f.room, f.muse).unwrap();
+    assert_eq!((p[0].message_id, p[0].depth), (g.id, 1));
+    let m = f.db.post_message(f.room, f.muse, "tudo certo", None, T0 + 2).unwrap();
+    assert_eq!((m.depth, m.reply_to), (2, Some(g.id)));
+}
+
+/// Alterna grok e muse com menção mútua, a partir de uma mensagem do dono.
+fn ping_pong(f: &Fx, start: i64) -> (u32, Rejection) {
+    f.db.post_message(f.room, f.dono, "@grok comecem", None, start).unwrap();
+    let mut accepted = 0;
+    for i in 0..20 {
+        let (who, other) = if i % 2 == 0 { (f.grok, "muse") } else { (f.muse, "grok") };
+        // 11 s entre mensagens para não esbarrar no limite de ritmo
+        match f.db.post_message(f.room, who, &format!("@{other} sua vez"), None, start + (i + 1) * 11_000) {
+            Ok(_) => accepted += 1,
+            Err(PostError::Rejected(r)) => return (accepted, r),
+            Err(e) => panic!("{e:?}"),
+        }
+    }
+    panic!("a cadeia não parou");
+}
+
+#[test]
+fn chain_stops_at_limit_and_logs() {
+    let f = fixture();
+    let (accepted, r) = ping_pong(&f, T0);
+    assert_eq!(accepted, 6);
+    assert_eq!(r, Rejection::ChainTooDeep { limit: 6 });
+    let events = f.db.list_events(None, 50).unwrap();
+    assert!(events.iter().any(|e| e.kind == "chain_stopped"));
+}
+
+#[test]
+fn human_message_resets_depth() {
+    let f = fixture();
+    ping_pong(&f, T0);
+    let later = T0 + 600_000;
+    f.db.post_message(f.room, f.dono, "@grok continue", None, later).unwrap();
+    // grok tem duas vezes pendentes: a da cadeia interrompida e a nova. A mais nova é escolhida por reply_to.
+    let newest = f.db.pending_turns(f.room, f.grok).unwrap().last().unwrap().message_id;
+    let m = f.db.post_message(f.room, f.grok, "continuando", Some(newest), later + 1).unwrap();
+    assert_eq!(m.depth, 1);
+}
+
+#[test]
+fn rate_limit_uses_sliding_minute() {
+    let f = fixture();
+    for i in 0..7 {
+        f.db.post_message(f.room, f.dono, "@grok oi", None, T0 + i).unwrap();
+    }
+    for i in 0..6 {
+        f.db.post_message(f.room, f.grok, "ok", None, T0 + 100 + i).unwrap();
+    }
+    assert_eq!(
+        rejected(f.db.post_message(f.room, f.grok, "ok", None, T0 + 30_000)),
+        Rejection::RateLimitedBot { limit: 6 }
+    );
+    f.db.post_message(f.room, f.grok, "ok", None, T0 + 61_000).unwrap();
+}
+
+#[test]
+fn concurrent_posts_take_one_turn() {
+    let dir = tempfile::tempdir().unwrap();
+    let f = populate(Db::open(&dir.path().join("b.db")).unwrap());
+    f.db.post_message(f.room, f.dono, "@grok oi", None, T0).unwrap();
+    let db = Arc::new(f.db);
+    let handles: Vec<_> = (0..2)
+        .map(|i| {
+            let db = db.clone();
+            let (room, grok) = (f.room, f.grok);
+            std::thread::spawn(move || db.post_message(room, grok, "resposta", None, T0 + 1 + i))
+        })
+        .collect();
+    let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
+    assert_eq!(
+        results.iter().filter(|r| matches!(r, Err(PostError::Rejected(Rejection::NoTurn)))).count(),
+        1
+    );
+}
+
+#[test]
+fn state_survives_reopen() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("b.db");
+    let f = populate(Db::open(&path).unwrap());
+    for i in 0..7 {
+        f.db.post_message(f.room, f.dono, "@grok oi", None, T0 + i).unwrap();
+    }
+    for i in 0..6 {
+        f.db.post_message(f.room, f.grok, "ok", None, T0 + 100 + i).unwrap();
+    }
+    f.db.post_message(f.room, f.dono, "@muse oi", None, T0 + 200).unwrap();
+    f.db.set_read_cursor(f.room, f.muse, 5).unwrap();
+    let (room, grok, muse) = (f.room, f.grok, f.muse);
+    drop(f);
+
+    let db = Db::open(&path).unwrap();
+    assert_eq!(db.pending_turns(room, muse).unwrap().len(), 1);
+    assert_eq!(db.read_cursor(room, muse).unwrap(), 5);
+    assert_eq!(
+        rejected(db.post_message(room, grok, "ok", None, T0 + 1000)),
+        Rejection::RateLimitedBot { limit: 6 }
+    );
+}
+
+#[test]
+fn not_in_room_is_rejected() {
+    let f = fixture();
+    let outsider = f.db.create_bot("Fora", "fora", "", T0).unwrap().member.id;
+    assert!(matches!(f.db.post_message(f.room, outsider, "oi", None, T0), Err(PostError::NotInRoom)));
+}
+
+#[test]
+fn unknown_and_foreign_mentions_are_ignored() {
+    let f = fixture();
+    let outsider = f.db.create_bot("Fora", "fora", "", T0).unwrap().member.id;
+    let m = f.db.post_message(f.room, f.dono, "@fora @ninguem @grok oi", None, T0).unwrap();
+    assert_eq!(m.audience, Audience::Members(vec![f.grok]));
+    let other_room = f.db.create_room("outra", "Outra", T0).unwrap().id;
+    f.db.add_to_room(other_room, outsider, T0).unwrap();
+    assert!(f.db.pending_turns(other_room, outsider).unwrap().is_empty());
+}
+
+#[test]
+fn token_lookup_and_revocation() {
+    let f = fixture();
+    let nb = f.db.create_bot("Hermes", "hermes", "mensageiro", T0).unwrap();
+    assert!(nb.member.has_token);
+    assert_eq!(f.db.find_bot_by_token(&nb.token).unwrap().unwrap().id, nb.member.id);
+    assert_eq!(f.db.find_bot_by_invite(&nb.invite_code).unwrap().unwrap().id, nb.member.id);
+    assert!(f.db.find_bot_by_token("br_errado").unwrap().is_none());
+
+    let again = f.db.regenerate_token(nb.member.id).unwrap();
+    assert_ne!(again.token, nb.token);
+    assert!(f.db.find_bot_by_token(&nb.token).unwrap().is_none());
+    assert!(f.db.find_bot_by_token(&again.token).unwrap().is_some());
+
+    f.db.revoke_token(nb.member.id).unwrap();
+    assert!(f.db.find_bot_by_token(&again.token).unwrap().is_none());
+    assert!(!f.db.get_member(nb.member.id).unwrap().unwrap().has_token);
+}
+
+#[test]
+fn duplicate_handle_fails_case_insensitive() {
+    let f = fixture();
+    assert!(matches!(f.db.create_bot("Outro", "GROK", "", T0), Err(CoreError::Invalid(_))));
+    assert!(matches!(f.db.create_bot("Outro", "grok", "", T0), Err(CoreError::Conflict)));
+    assert!(matches!(f.db.create_bot("Outro", "todos", "", T0), Err(CoreError::Invalid(_))));
+}
+
+#[test]
+fn deleted_bot_keeps_history_and_frees_handle() {
+    let f = fixture();
+    f.db.post_message(f.room, f.dono, "@grok oi", None, T0).unwrap();
+    let m = f.db.post_message(f.room, f.grok, "olá", None, T0 + 1).unwrap();
+    f.db.delete_member(f.grok).unwrap();
+    assert!(f.db.list_bots().unwrap().iter().all(|b| b.id != f.grok));
+    assert!(f.db.list_room_members(f.room).unwrap().iter().all(|b| b.id != f.grok));
+    assert_eq!(f.db.messages_after(f.room, 0, 10).unwrap().last().unwrap().id, m.id);
+    assert_eq!(f.db.get_member(f.grok).unwrap().unwrap().name, "Grok Bot");
+    f.db.create_bot("Grok 2", "grok", "", T0).unwrap();
+}
+
+#[test]
+fn cursor_never_goes_back() {
+    let f = fixture();
+    f.db.set_read_cursor(f.room, f.grok, 10).unwrap();
+    f.db.set_read_cursor(f.room, f.grok, 4).unwrap();
+    assert_eq!(f.db.read_cursor(f.room, f.grok).unwrap(), 10);
+}
+
+#[test]
+fn new_member_starts_20_messages_back() {
+    let f = fixture();
+    let mut ids = vec![];
+    for i in 0..25 {
+        ids.push(f.db.post_message(f.room, f.dono, "@dono nota", None, T0 + i).unwrap().id);
+    }
+    let late = f.db.create_bot("Dotz", "dotz", "", T0).unwrap().member.id;
+    f.db.add_to_room(f.room, late, T0 + 100).unwrap();
+    let cursor = f.db.read_cursor(f.room, late).unwrap();
+    let seen = f.db.messages_after(f.room, cursor, 100).unwrap();
+    assert_eq!(seen.len(), 20);
+    assert_eq!(seen[0].id, ids[5]);
+}
+
+#[test]
+fn history_paging() {
+    let f = fixture();
+    for i in 0..10 {
+        f.db.post_message(f.room, f.dono, &format!("m{i}"), None, T0 + i).unwrap();
+    }
+    let last3 = f.db.messages_before(f.room, None, 3).unwrap();
+    assert_eq!(last3.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["m7", "m8", "m9"]);
+    let prev = f.db.messages_before(f.room, Some(last3[0].id), 3).unwrap();
+    assert_eq!(prev.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["m4", "m5", "m6"]);
+}
+
+#[test]
+fn owner_setup_once_and_password_check() {
+    let db = Db::open_in_memory().unwrap();
+    assert!(!db.is_setup_done().unwrap());
+    let owner = db.setup_owner("Dellanio", "dono", "senha-secreta", T0).unwrap();
+    assert!(db.is_setup_done().unwrap());
+    assert_eq!(db.owner().unwrap().unwrap().id, owner.id);
+    assert!(db.verify_owner_password("senha-secreta").unwrap());
+    assert!(!db.verify_owner_password("errada").unwrap());
+    assert!(matches!(db.setup_owner("Outro", "outro", "senha-secreta", T0), Err(CoreError::Conflict)));
+    let geral = db.get_room_by_slug("geral").unwrap().unwrap();
+    assert!(db.list_room_members(geral.id).unwrap().iter().any(|m| m.id == owner.id));
+}
+
+#[test]
+fn session_expires_after_30_days() {
+    let db = Db::open_in_memory().unwrap();
+    let s = db.create_session(T0).unwrap();
+    assert!(db.verify_session(&s, T0 + 1).unwrap());
+    assert!(db.verify_session(&s, T0 + 29 * 86_400_000).unwrap());
+    assert!(!db.verify_session(&s, T0 + 31 * 86_400_000).unwrap());
+    assert!(!db.verify_session("inventado", T0).unwrap());
+    let s2 = db.create_session(T0).unwrap();
+    db.delete_session(&s2).unwrap();
+    assert!(!db.verify_session(&s2, T0 + 1).unwrap());
+}
+
+#[test]
+fn rejections_are_audited() {
+    let f = fixture();
+    let _ = f.db.post_message(f.room, f.grok, "sem vez", None, T0);
+    let ev = f.db.list_events(None, 10).unwrap();
+    let rej = ev.iter().find(|e| e.kind == "message_rejected").unwrap();
+    assert_eq!(rej.detail["code"], "no_turn");
+    assert_eq!(rej.actor_id, Some(f.grok));
+}
+
+#[test]
+fn room_update_and_pause() {
+    let f = fixture();
+    let mut s = RoomSettings::default();
+    s.max_chain_depth = 3;
+    let r = f.db.update_room(f.room, Some("Principal"), Some(&s), Some(true)).unwrap();
+    assert_eq!((r.name.as_str(), r.settings.max_chain_depth, r.paused), ("Principal", 3, true));
+    f.db.post_message(f.room, f.dono, "@grok oi", None, T0).unwrap();
+    assert_eq!(rejected(f.db.post_message(f.room, f.grok, "oi", None, T0 + 1)), Rejection::RoomPaused);
+}
+
+#[test]
+fn member_touch_error_and_avatar_roundtrip() {
+    let f = fixture();
+    f.db.set_member_error(f.grok, Some("falhou")).unwrap();
+    f.db.touch_member(f.grok, EntryMode::Http, T0 + 5).unwrap();
+    f.db.set_member_avatar(f.grok, Some("0123456789abcdef.png")).unwrap();
+    let m = f.db.get_member(f.grok).unwrap().unwrap();
+    assert_eq!(m.last_seen_at, Some(T0 + 5));
+    assert_eq!(m.entry_mode, Some(EntryMode::Http));
+    assert_eq!(m.last_error.as_deref(), Some("falhou"));
+    assert_eq!(m.avatar.as_deref(), Some("0123456789abcdef.png"));
+    f.db.set_member_avatar(f.grok, None).unwrap();
+    assert!(f.db.get_member(f.grok).unwrap().unwrap().avatar.is_none());
+}
+
+#[test]
+fn rooms_of_member_in_join_order() {
+    let f = fixture();
+    let outra = f.db.create_room("outra", "Outra", T0).unwrap().id;
+    f.db.add_to_room(outra, f.grok, T0 + 10).unwrap();
+    let rooms = f.db.rooms_of_member(f.grok).unwrap();
+    assert_eq!(rooms.iter().map(|r| r.id).collect::<Vec<_>>(), vec![f.room, outra]);
+    f.db.remove_from_room(outra, f.grok).unwrap();
+    assert_eq!(f.db.rooms_of_member(f.grok).unwrap().len(), 1);
+}
+
+#[test]
+fn config_roundtrip() {
+    let db = Db::open_in_memory().unwrap();
+    assert!(db.config_get("k").unwrap().is_none());
+    db.config_set("k", "v1").unwrap();
+    db.config_set("k", "v2").unwrap();
+    assert_eq!(db.config_get("k").unwrap().as_deref(), Some("v2"));
+}

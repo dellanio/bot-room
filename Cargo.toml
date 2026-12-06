@@ -10,3 +10,6 @@ license = "UNLICENSED"
 [profile.release]
 strip = true
 lto = "thin"
+
+[profile.dev.package.argon2]
+opt-level = 3
