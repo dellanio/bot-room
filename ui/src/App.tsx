@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { api, ApiError } from "./api";
-import { TopBar } from "./components/TopBar";
-import { Icon, Spinner } from "./components/ui";
+import { Spinner } from "./components/ui";
 import { AppContext } from "./context";
 import { useLive } from "./live";
-import { Bots } from "./pages/Bots";
 import { Login } from "./pages/Login";
+import { Manage } from "./pages/Manage";
 import { Room } from "./pages/Room";
-import { Settings } from "./pages/Settings";
 import { Setup } from "./pages/Setup";
 import { t } from "./strings";
 import type { Member } from "./types";
@@ -24,26 +22,13 @@ function Shell({ me, onAuthLost }: { me: Member; onAuthLost: () => void }) {
   const [live, dispatch] = useLive();
   const ctx = useMemo(() => ({ live, dispatch, me, onAuthLost }), [live, dispatch, me, onAuthLost]);
 
-  // até a tela de gerência existir, as páginas antigas ganham só a barra com "voltar"
-  const page = (el: React.ReactNode) => (
-    <div className="app">
-      <TopBar
-        start={
-          <Link className="btn btn-quiet" to="/">
-            <Icon name="back" size={16} /> <span className="hide-narrow">{t.shell.back}</span>
-          </Link>
-        }
-      />
-      {el}
-    </div>
-  );
-
   return (
     <AppContext.Provider value={ctx}>
       <Routes>
         <Route path="/" element={<Room />} />
-        <Route path="/bots" element={page(<Bots />)} />
-        <Route path="/config" element={page(<Settings />)} />
+        <Route path="/bots" element={<Manage tab="bots" />} />
+        <Route path="/config" element={<Manage tab="audit" />} />
+        <Route path="/servidor" element={<Manage tab="server" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppContext.Provider>

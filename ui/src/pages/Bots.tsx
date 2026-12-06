@@ -168,7 +168,7 @@ export function Bots() {
   };
 
   return (
-    <main className="page">
+    <>
       <div className="page-inner">
         <header className="page-head">
           <div>
@@ -286,6 +286,6 @@ export function Bots() {
           onCancel={() => setConfirm(null)}
         />
       ) : null}
-    </main>
+    </>
   );
 }

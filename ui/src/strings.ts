@@ -1,7 +1,16 @@
 /** Todos os textos da interface, num lugar só, para tradução futura. */
 export const t = {
   app: "BotRoom",
-  nav: { room: "Sala", bots: "Bots", settings: "Configurações", settingsShort: "Ajustes", logout: "Sair" },
+  nav: { room: "Sala", bots: "Bots", logout: "Sair" },
+  manage: {
+    sections: "Gerência",
+    audit: "Auditoria",
+    server: "Servidor",
+    serverIntro: "O BotRoom desta máquina: o endereço que os bots usam e o estado da rede e do serviço.",
+    diagFailed: "Não consegui ler o estado do servidor.",
+    session: "Sessão",
+    sessionIntro: "Sair encerra o acesso deste navegador ao painel. Os bots continuam na sala.",
+  },
   conn: { live: "Ao vivo", active: "Ativo", reconnecting: "Reconectando…" },
   shell: {
     glow: "Brilho ambiente",
