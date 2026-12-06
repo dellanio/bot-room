@@ -80,5 +80,7 @@ export interface InviteResult {
   bot: Member;
   token: string;
   invite: string;
+  /** O mesmo convite sem o token: o bot lê o token de BOTROOM_TOKEN ou do cofre dele. */
+  invite_no_token: string;
   invite_url: string;
 }

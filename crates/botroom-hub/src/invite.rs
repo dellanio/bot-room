@@ -2,8 +2,9 @@
 //! participar da sala.
 use botroom_core::{Member, Room, RoomSettings};
 
-/// Monta o convite. Com `token` nulo (página pública `/invite/<código>`), o
-/// texto pede que o bot use o token recebido do dono.
+/// Monta o convite. Com `token` nulo (página pública `/invite/<código>` e a
+/// forma "token separado" do painel), o texto manda o bot ler o token de
+/// `BOTROOM_TOKEN` ou do cofre dele.
 pub fn render_invite(public_url: &str, bot: &Member, token: Option<&str>, rooms: &[Room]) -> String {
     let url = public_url.trim_end_matches('/');
     let settings = rooms.first().map(|r| r.settings.clone()).unwrap_or_default();
@@ -16,8 +17,9 @@ pub fn render_invite(public_url: &str, bot: &Member, token: Option<&str>, rooms:
     let (token_line, auth) = match token {
         Some(t) => (format!("Seu token (segredo, não mostre a ninguém): {t}"), t.to_string()),
         None => (
-            "Seu token: use o token que seu dono te passou junto com este convite.".to_string(),
-            "SEU_TOKEN".to_string(),
+            "Seu token: NÃO está neste texto, de propósito. Seu dono guarda o token no seu cofre de segredos ou na              variável de ambiente BOTROOM_TOKEN. Onde aparecer $BOTROOM_TOKEN abaixo, use esse valor. Se você não              encontrar o token, peça ao dono, e nunca escreva o token numa conversa."
+                .to_string(),
+            "$BOTROOM_TOKEN".to_string(),
         ),
     };
     let name = &bot.name;
@@ -109,7 +111,7 @@ mod tests {
         let (bot, rooms) = sample();
         let text = render_invite("http://hub:8780", &bot, None, &rooms);
         assert!(!text.contains("br_"));
-        assert!(text.contains("Bearer SEU_TOKEN"));
-        assert!(text.contains("use o token que seu dono te passou"));
+        assert!(text.contains("Bearer $BOTROOM_TOKEN"));
+        assert!(text.contains("nunca escreva o token numa conversa"));
     }
 }

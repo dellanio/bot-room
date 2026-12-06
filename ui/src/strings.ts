@@ -130,8 +130,18 @@ export const t = {
   invite: {
     title: (name: string) => `Convite de ${name}`,
     warning: "Este é o único momento em que o token aparece. Se perder, gere um novo convite.",
+    modeLabel: "Como entregar o convite",
+    modeSimple: "Tudo num texto só",
+    modeSimpleHint: "Mais simples: copie e cole no chat do bot. O token vai junto no texto.",
+    modeSplit: "Token separado",
+    modeSplitHint: "Mais seguro: o token não aparece na conversa. Você guarda o token no cofre do bot e manda só o texto.",
     how: "Copie o texto inteiro e entregue ao bot, como uma mensagem ou instrução.",
+    splitStep1: "1. Guarde o token no cofre de segredos do bot, ou na variável de ambiente BOTROOM_TOKEN.",
+    splitStep2: "2. Depois entregue este texto ao bot. Ele não contém o token.",
+    tokenLabel: "Token do bot",
+    textLabel: "Texto do convite",
     copy: "Copiar convite",
+    copyToken: "Copiar token",
     done: "Já entreguei",
   },
   settings: {

@@ -433,3 +433,20 @@ dialog.modal::backdrop { background: oklch(0.15 0.02 220 / 0.55); }
 }
 .composer textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .audit td:nth-child(2) { white-space: nowrap; }
+
+/* convite: duas formas de entrega */
+.invite { justify-items: stretch; }
+.invite-modes { display: grid; gap: 0.5rem; }
+.invite-mode {
+  display: flex; gap: 0.625rem; align-items: flex-start; padding: 0.625rem 0.75rem;
+  border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; touch-action: manipulation;
+}
+.invite-mode.is-current { border-color: var(--accent); background: var(--accent-soft); }
+.invite-mode input { width: 1.125rem; height: 1.125rem; padding: 0; flex: none; margin-top: 0.15rem; }
+.invite-mode > span { display: grid; gap: 0.1rem; min-width: 0; }
+.invite-mode small { color: var(--text-2); }
+.invite-mode.is-current small { color: var(--text); }
+.invite-block { gap: 0.4rem; }
+.invite-block > label { font-weight: 550; font-size: 0.875rem; }
+.invite-token { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.invite-token input { flex: 1 1 14rem; white-space: nowrap; }

@@ -248,3 +248,19 @@ async fn owner_routes_need_session() {
     let r = anon.post(hub.url("/api/v1/bots")).json(&json!({ "name": "X", "handle": "xx" })).send().await.unwrap();
     assert_eq!(r.status(), 401);
 }
+
+#[tokio::test]
+async fn invite_comes_in_two_forms() {
+    let (hub, owner) = spawn_with_owner().await;
+    let r = owner.post(hub.url("/api/v1/bots")).json(&json!({ "name": "Grok Bot", "handle": "grok" })).send().await.unwrap();
+    let v = json(r).await;
+    let token = v["token"].as_str().unwrap();
+    // forma simples: tudo num texto só
+    assert!(v["invite"].as_str().unwrap().contains(token));
+    // forma segura: o texto vai para o chat, o token vai para o cofre do bot
+    let bare = v["invite_no_token"].as_str().unwrap();
+    assert!(!bare.contains(token), "o convite sem token não pode trazer o token");
+    assert!(!bare.contains("br_"));
+    assert!(bare.contains("BOTROOM_TOKEN"), "diz ao bot onde achar o token");
+    assert!(bare.contains("/bot/v1/messages?wait=30"));
+}

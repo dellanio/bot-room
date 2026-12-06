@@ -187,7 +187,7 @@ function BotStep({ onDone }: { onDone: () => void }) {
     return (
       <div className="stack">
         <h2>{t.invite.title(result.bot.name)}</h2>
-        <InvitePanel invite={result.invite} />
+        <InvitePanel invite={result.invite} inviteNoToken={result.invite_no_token} token={result.token} />
         <p className={`callout ${connected ? "callout-ok" : ""}`} role="status">
           {connected && bot ? <StatusDot status={bot.status} label={false} /> : <span className="spinner spinner-sm" />}
           <span>{connected ? t.setup.connected : t.setup.waiting}</span>

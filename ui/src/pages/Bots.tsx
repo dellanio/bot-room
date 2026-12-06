@@ -170,7 +170,7 @@ export function Bots() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
-  const [invite, setInvite] = useState<{ name: string; text: string } | null>(null);
+  const [invite, setInvite] = useState<InviteResult | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -214,7 +214,7 @@ export function Bots() {
     else
       void run(
         api.newInvite(bot.id).then((r) => {
-          setInvite({ name: r.bot.name, text: r.invite });
+          setInvite(r);
         }),
       );
   };
@@ -275,7 +275,7 @@ export function Bots() {
             onError={fail}
             onCreated={(r) => {
               setCreating(false);
-              setInvite({ name: r.bot.name, text: r.invite });
+              setInvite(r);
               void load();
             }}
           />
@@ -334,7 +334,7 @@ export function Bots() {
                     <button type="button" className="btn" aria-label={`${t.bots.edit} ${b.name}`} onClick={() => setEditing(b.id)}>
                       {t.bots.edit}
                     </button>
-                    <button type="button" className="btn" aria-label={`${t.bots.newInvite} ${b.name}`} onClick={() => (b.has_token ? setConfirm({ kind: "invite", bot: b }) : void run(api.newInvite(b.id).then((r) => setInvite({ name: r.bot.name, text: r.invite }))))}>
+                    <button type="button" className="btn" aria-label={`${t.bots.newInvite} ${b.name}`} onClick={() => (b.has_token ? setConfirm({ kind: "invite", bot: b }) : void run(api.newInvite(b.id).then((r) => setInvite(r))))}>
                       <Icon name="key" size={16} /> {t.bots.newInvite}
                     </button>
                     {b.has_token ? (
@@ -363,7 +363,7 @@ export function Bots() {
         <input ref={fileInput} type="file" accept={AVATAR_TYPES.join(",")} className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onFile} />
       </div>
 
-      {invite ? <InviteDialog name={invite.name} invite={invite.text} onClose={() => setInvite(null)} /> : null}
+      {invite ? <InviteDialog name={invite.bot.name} invite={invite.invite} inviteNoToken={invite.invite_no_token} token={invite.token} onClose={() => setInvite(null)} /> : null}
       {confirm ? (
         <ConfirmDialog
           title={confirmText[confirm.kind].title}

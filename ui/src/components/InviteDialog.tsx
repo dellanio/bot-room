@@ -53,11 +53,11 @@ export function Modal({ title, onClose, dismissable = true, children }: ModalPro
 }
 
 /** O convite de um bot. É a única vez que o token aparece. */
-export function InviteDialog({ name, invite, onClose }: { name: string; invite: string; onClose: () => void }) {
+export function InviteDialog({ name, invite, inviteNoToken, token, onClose }: { name: string; invite: string; inviteNoToken: string; token: string; onClose: () => void }) {
   return (
     <Modal title={t.invite.title(name)} onClose={onClose} dismissable={false}>
       <div className="stack">
-        <InvitePanel invite={invite} />
+        <InvitePanel invite={invite} inviteNoToken={inviteNoToken} token={token} />
         <div className="actions">
           <button type="button" className="btn" onClick={onClose}>
             {t.invite.done}

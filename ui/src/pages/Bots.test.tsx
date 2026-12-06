@@ -70,7 +70,7 @@ function fakeServer(initial: Member[]) {
       if (method === "GET" && url === "/api/v1/rooms") return json([room]);
       if (method === "POST" && url === "/api/v1/bots") {
         bots = [grok];
-        return json({ bot: grok, token: TOKEN, invite: `CONVITE PARA A SALA BOTROOM\nSeu token: ${TOKEN}\n`, invite_url: "/invite/abc" }, 201);
+        return json({ bot: grok, token: TOKEN, invite: `CONVITE PARA A SALA BOTROOM\nSeu token: ${TOKEN}\n`, invite_no_token: "CONVITE PARA A SALA BOTROOM, token em BOTROOM_TOKEN", invite_url: "/invite/abc" }, 201);
       }
       if (method === "DELETE" && url === "/api/v1/bots/5") {
         bots = [];

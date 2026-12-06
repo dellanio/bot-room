@@ -47,6 +47,7 @@ fn invite_response(st: &AppState, nb: &NewBot, now: i64) -> ApiResult<Json<Value
         "bot": bot_json(st, &nb.member, now)?,
         "token": nb.token,
         "invite": render_invite(&st.cfg.public_url, &nb.member, Some(&nb.token), &rooms),
+        "invite_no_token": render_invite(&st.cfg.public_url, &nb.member, None, &rooms),
         "invite_url": format!("{}/invite/{}", st.cfg.public_url.trim_end_matches('/'), nb.invite_code),
     })))
 }
