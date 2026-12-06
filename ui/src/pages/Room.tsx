@@ -11,6 +11,8 @@ import { TopBar } from "../components/TopBar";
 import { Icon } from "../components/ui";
 import { useApp } from "../context";
 import { useLayout, useStored } from "../hooks";
+import { chainBlocked, chainDepth } from "../live";
+import { providerOf } from "../providers";
 import { t } from "../strings";
 import type { Member, Provider, Room as RoomT } from "../types";
 
@@ -167,6 +169,8 @@ export function Room() {
   };
 
   const narrow = layout === "narrow";
+  const depth = chainDepth(messages);
+  const blocked = chainBlocked(messages, notices);
   const toggleInspector = () => (layout === "wide" ? setInspectorOn(!inspectorOn) : setInspectorOpen((v) => !v));
 
   return (
@@ -225,7 +229,22 @@ export function Room() {
                 </span>
                 {room?.name ?? ""}
               </h1>
+              {room ? (
+                <span className={`badge ${room.paused ? "badge-warn" : live.connected ? "badge-live" : "badge-off"}`}>
+                  <span className="badge-dot" aria-hidden="true" />
+                  {room.paused ? t.room.pausedBadge : live.connected ? t.conn.live : t.conn.reconnecting}
+                </span>
+              ) : null}
               <div className="room-head-actions">
+                {room ? (
+                  <span className="glass-pill chain-pill" title={t.room.chainTip}>
+                    <Icon name="shield" size={14} />
+                    <span className="hide-narrow">{t.room.chain(depth, room.settings.max_chain_depth)}</span>
+                    <span className="show-narrow" aria-hidden="true">
+                      {t.room.chainShort(depth, room.settings.max_chain_depth)}
+                    </span>
+                  </span>
+                ) : null}
                 {room ? (
                   <button type="button" className={`btn ${room.paused ? "btn-warn" : ""}`} onClick={toggleRoomPause} aria-pressed={room.paused}>
                     <Icon name={room.paused ? "play" : "pause"} size={16} />
@@ -239,12 +258,25 @@ export function Room() {
                 <Icon name="pause" size={15} /> {t.room.roomPaused}
               </p>
             ) : null}
+            {maker ? (
+              <p className="banner banner-info" role="status">
+                {t.shell.highlighting(providerOf(maker).name)}
+                <button type="button" className="btn btn-quiet banner-action" onClick={() => setMaker(null)}>
+                  {t.shell.showAll}
+                </button>
+              </p>
+            ) : null}
+            {blocked ? (
+              <p className="banner banner-warn" role="status">
+                <Icon name="alert" size={15} /> {t.room.chainBlocked}
+              </p>
+            ) : null}
             {error ? (
               <p className="banner banner-error" role="alert">
                 {error}
               </p>
             ) : null}
-            <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} />
+            <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} highlight={maker} />
             <Composer members={members} maxChars={room?.settings.max_message_chars ?? 8000} onSend={send} />
           </section>
 

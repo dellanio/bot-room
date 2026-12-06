@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { applyMention, mentionQuery } from "../mentions";
 import { t } from "../strings";
-import type { Member } from "../types";
+import type { Member, Provider } from "../types";
 import { Avatar, Icon } from "./ui";
 
 interface Props {
@@ -14,6 +14,7 @@ interface Suggestion {
   handle: string;
   name: string;
   avatar_url: string | null;
+  provider?: Provider;
 }
 
 export function Composer({ members, maxChars, onSend }: Props) {
@@ -27,7 +28,7 @@ export function Composer({ members, maxChars, onSend }: Props) {
   const query = mentionQuery(text, caret);
   const options: Suggestion[] = query
     ? [
-        ...members.filter((m) => m.kind === "bot").map((m) => ({ handle: m.handle, name: m.name, avatar_url: m.avatar_url })),
+        ...members.filter((m) => m.kind === "bot").map((m) => ({ handle: m.handle, name: m.name, avatar_url: m.avatar_url, provider: m.provider })),
         { handle: "todos", name: "Todos os bots da sala", avatar_url: null },
       ]
         .filter((o) => o.handle.startsWith(query.query.toLowerCase()) || o.name.toLowerCase().includes(query.query.toLowerCase()))
@@ -47,6 +48,23 @@ export function Composer({ members, maxChars, onSend }: Props) {
       area.current?.setSelectionRange(next.caret, next.caret);
     });
   };
+
+  /** Atalho de menção: põe "@apelido " onde o cursor está e devolve o foco à caixa. */
+  const insertMention = (handle: string) => {
+    const at = Math.min(area.current?.selectionStart ?? caret, text.length);
+    const before = text.slice(0, at);
+    const lead = before === "" || /\s$/.test(before) ? "" : " ";
+    const piece = `${lead}@${handle} `;
+    const next = before + piece + text.slice(at);
+    const pos = at + piece.length;
+    setText(next);
+    setCaret(pos);
+    setPicked(0);
+    area.current?.focus();
+    requestAnimationFrame(() => area.current?.setSelectionRange(pos, pos));
+  };
+
+  const botMembers = members.filter((m) => m.kind === "bot");
 
   const send = async () => {
     const body = text.trim();
@@ -85,7 +103,7 @@ export function Composer({ members, maxChars, onSend }: Props) {
                   choose(o.handle);
                 }}
               >
-                <Avatar name={o.name} handle={o.handle} url={o.avatar_url} size={24} />
+                <Avatar name={o.name} handle={o.handle} url={o.avatar_url} provider={o.provider} size={24} />
                 <span className="suggest-handle">@{o.handle}</span>
                 <span className="suggest-name">{o.name}</span>
               </button>
@@ -93,6 +111,13 @@ export function Composer({ members, maxChars, onSend }: Props) {
           ))}
         </ul>
       ) : null}
+      <div className="chips" role="group" aria-label={t.room.mentionChips}>
+        {["todos", ...botMembers.map((m) => m.handle)].map((h) => (
+          <button key={h} type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => insertMention(h)}>
+            @{h}
+          </button>
+        ))}
+      </div>
       <div className="composer-row">
         <textarea
           ref={area}

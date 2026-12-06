@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { MessageList } from "./MessageList";
+import { t } from "../strings";
 import type { Message } from "../types";
 
 const base: Message = {
@@ -46,5 +47,55 @@ describe("MessageList", () => {
       />,
     );
     expect(screen.getByRole("status")).toHaveTextContent("Cadeia interrompida");
+  });
+
+  it("mostra o selo do fabricante e o número da resposta na cadeia", () => {
+    const xai = { ...base.author, provider: "xai" as const };
+    render(
+      <MessageList
+        messages={[
+          { ...base, id: 1, author: xai, text: "primeira", depth: 2 },
+          { ...base, id: 2, author: { ...xai, id: 3, handle: "g2" }, text: "segunda", depth: 0 },
+        ]}
+        notices={[]}
+        handles={[]}
+        selfId={1}
+      />,
+    );
+    expect(screen.getAllByText("xAI")).toHaveLength(2);
+    expect(screen.getByText(t.room.depth(2))).toBeInTheDocument();
+    expect(screen.queryByText(t.room.depth(0))).toBeNull();
+  });
+
+  it("autor sem fabricante aparece com iniciais e sem selo", () => {
+    const { container } = render(<MessageList messages={[{ ...base, text: "oi" }]} notices={[]} handles={[]} selfId={1} />);
+    expect(container.querySelector(".msg-maker")).toBeNull();
+    expect(container.querySelector(".avatar-initials")).toHaveTextContent("GB");
+  });
+
+  it("destaque esmaece só os outros fabricantes, nunca o dono", () => {
+    const { container } = render(
+      <MessageList
+        messages={[
+          { ...base, id: 1, author: { ...base.author, provider: "xai" }, text: "do xai" },
+          { ...base, id: 2, author: { id: 3, handle: "claude", name: "Claude", kind: "bot", avatar_url: null, provider: "anthropic" }, text: "do anthropic" },
+          { ...base, id: 3, author: { id: 1, handle: "dono", name: "Dono", kind: "human", avatar_url: null, provider: "other" }, text: "do dono" },
+        ]}
+        notices={[]}
+        handles={[]}
+        selfId={1}
+        highlight="xai"
+      />,
+    );
+    const dim = [...container.querySelectorAll("article")].map((a) => a.classList.contains("is-dim"));
+    expect(dim).toEqual([false, true, false]);
+  });
+
+  it("mensagem de 8000 caracteres sem espaços fica recolhida e continua texto", () => {
+    const huge = "<b>".repeat(2666) + "xx";
+    const { container } = render(<MessageList messages={[{ ...base, text: huge }]} notices={[]} handles={[]} selfId={1} />);
+    expect(container.querySelector(".msg-text")).toHaveClass("is-clamped");
+    expect(container.querySelector("b")).toBeNull();
+    expect(screen.getByRole("button", { name: t.room.showAll })).toBeInTheDocument();
   });
 });

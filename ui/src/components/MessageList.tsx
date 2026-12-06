@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clock, fullTime } from "../format";
 import { splitMentions } from "../mentions";
 import { t } from "../strings";
-import type { Message, Notice } from "../types";
+import { providerOf } from "../providers";
+import type { Message, Notice, Provider } from "../types";
 import { Avatar, Icon } from "./ui";
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   names?: Record<number, string>;
   hasOlder?: boolean;
   onLoadOlder?: () => void;
+  /** Fabricante destacado pelo trilho: as mensagens dos outros bots ficam esmaecidas. */
+  highlight?: Provider | null;
 }
 
 function audienceLabel(m: Message, names: Record<number, string>): string | null {
@@ -50,7 +53,7 @@ function Body({ text, handles }: { text: string; handles: string[] }) {
   );
 }
 
-export function MessageList({ messages, notices, handles, selfId, names = {}, hasOlder, onLoadOlder }: Props) {
+export function MessageList({ messages, notices, handles, selfId, names = {}, hasOlder, onLoadOlder, highlight = null }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const [showJump, setShowJump] = useState(false);
@@ -122,22 +125,34 @@ export function MessageList({ messages, notices, handles, selfId, names = {}, ha
             const prev = messages[idx - 1];
             const grouped = prev && prev.author.id === m.author.id && m.created_at - prev.created_at < 120_000;
             const to = audienceLabel(m, names);
+            const maker = m.author.kind === "bot" ? providerOf(m.author.provider) : null;
+            const dim = highlight !== null && m.author.kind === "bot" && maker?.id !== highlight;
             return (
               <li key={m.id} className="msg-item">
-                <article className={`msg${grouped ? " msg-grouped" : ""}${m.author.id === selfId ? " msg-self" : ""}`}>
+                <article className={`msg${grouped ? " msg-grouped" : ""}${m.author.id === selfId ? " msg-self" : ""}${dim ? " is-dim" : ""}`}>
                   {grouped ? (
                     <span className="msg-gutter" />
                   ) : (
-                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.avatar_url} />
+                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.avatar_url} provider={m.author.provider} />
                   )}
                   <div className="msg-main">
                     {grouped ? null : (
                       <header className="msg-head">
                         <strong className="msg-author">{m.author.name}</strong>
+                        {maker && maker.id !== "other" ? (
+                          <span className="msg-maker" style={{ ["--maker" as string]: maker.accent }}>
+                            {maker.name}
+                          </span>
+                        ) : null}
                         <span className="msg-handle">@{m.author.handle}</span>
                         <time dateTime={new Date(m.created_at).toISOString()} title={fullTime(m.created_at)}>
                           {clock(m.created_at)}
                         </time>
+                        {m.depth > 0 ? (
+                          <span className="msg-depth" title={t.room.depthTip}>
+                            {t.room.depth(m.depth)}
+                          </span>
+                        ) : null}
                         {to ? <span className="msg-to">{to}</span> : null}
                       </header>
                     )}

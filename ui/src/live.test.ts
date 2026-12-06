@@ -1,4 +1,4 @@
-import { initialLive, reduce } from "./live";
+import { chainBlocked, chainDepth, initialLive, reduce } from "./live";
 import type { Message } from "./types";
 
 const msg = (id: number, room_id: number, text = "oi"): Message => ({
@@ -54,5 +54,29 @@ describe("reduce", () => {
     expect(s.connected).toBe(true);
     s = reduce(s, { type: "disconnected" });
     expect(s.connected).toBe(false);
+  });
+});
+
+describe("cadeia de respostas", () => {
+  const by = (id: number, kind: "human" | "bot", depth: number): Message => ({
+    ...msg(id, 1),
+    author: { id: kind === "human" ? 1 : 5, handle: "x", name: "X", kind, avatar_url: null },
+    depth,
+  });
+  const notice = (code: string, after: number) => ({ room_id: 1, code, text: "", at: 1, after });
+
+  it("chainDepth é a profundidade da última mensagem", () => {
+    expect(chainDepth([])).toBe(0);
+    expect(chainDepth([by(1, "human", 0), by(2, "bot", 1), by(3, "bot", 2)])).toBe(2);
+    expect(chainDepth([by(1, "bot", 2), by(2, "human", 0)])).toBe(0);
+  });
+
+  it("chainBlocked vale até o dono falar", () => {
+    const upTo3 = [by(1, "human", 0), by(2, "bot", 1), by(3, "bot", 2)];
+    expect(chainBlocked(upTo3, [notice("chain_too_deep", 3)])).toBe(true);
+    expect(chainBlocked([...upTo3, by(4, "human", 0)], [notice("chain_too_deep", 3)])).toBe(false);
+    expect(chainBlocked([...upTo3, by(4, "bot", 1)], [notice("chain_too_deep", 3)])).toBe(true);
+    expect(chainBlocked(upTo3, [notice("rate_limited_room", 3)])).toBe(false);
+    expect(chainBlocked(upTo3, [])).toBe(false);
   });
 });

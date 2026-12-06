@@ -78,6 +78,23 @@ export function reduce(state: LiveState, ev: LiveEvent): LiveState {
   }
 }
 
+/** Quantas respostas de bot estão encadeadas agora: a profundidade da última mensagem. */
+export function chainDepth(messages: Message[]): number {
+  return messages.length ? messages[messages.length - 1].depth : 0;
+}
+
+/**
+ * O servidor recusou um bot por causa do limite de respostas encadeadas e o
+ * dono ainda não falou depois disso. Vem do aviso do servidor, não de uma
+ * conta na tela: o limite vale por cadeia e pode haver mais de uma na sala.
+ */
+export function chainBlocked(messages: Message[], notices: Notice[]): boolean {
+  let last = -1;
+  for (const n of notices) if (n.code === "chain_too_deep" && n.after > last) last = n.after;
+  if (last < 0) return false;
+  return !messages.some((m) => m.author.kind === "human" && m.id > last);
+}
+
 const RETRY_MS = [1000, 2000, 5000, 10000];
 
 /**
