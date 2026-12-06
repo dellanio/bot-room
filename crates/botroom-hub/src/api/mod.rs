@@ -1,4 +1,7 @@
 //! API do dono (`/api/v1`).
+pub mod bots;
+pub mod events;
+pub mod rooms;
 pub mod setup;
 
 use crate::error::ApiError;
@@ -6,5 +9,10 @@ use crate::state::AppState;
 use axum::Router;
 
 pub fn router() -> Router<AppState> {
-    Router::new().merge(setup::routes()).fallback(|| async { ApiError::not_found() })
+    Router::new()
+        .merge(setup::routes())
+        .merge(rooms::routes())
+        .merge(bots::routes())
+        .merge(events::routes())
+        .fallback(|| async { ApiError::not_found() })
 }

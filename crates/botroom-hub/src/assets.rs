@@ -19,6 +19,10 @@ fn file(path: &str) -> Option<Response> {
 /// interface são resolvidas no navegador).
 pub async fn serve(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
+    // caminhos do servidor que não casaram com nenhuma rota não viram página
+    if ["api/", "bot/", "avatars/", "invite/", "ws"].iter().any(|p| path.starts_with(p)) {
+        return crate::error::ApiError::not_found().into_response();
+    }
     file(path)
         .or_else(|| file("index.html"))
         .unwrap_or_else(|| (StatusCode::NOT_FOUND, "interface não encontrada").into_response())

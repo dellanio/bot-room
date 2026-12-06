@@ -47,3 +47,67 @@ pub fn member_json(state: &AppState, m: &Member, now: i64) -> Value {
         "status": member_status(state, m, now),
     })
 }
+
+/// Mensagem no formato do painel, com os dados do autor embutidos.
+pub fn message_json(state: &AppState, m: &botroom_core::Message) -> crate::error::ApiResult<Value> {
+    let author = state.db.get_member(m.author_id)?;
+    let author = match &author {
+        Some(a) => json!({ "id": a.id, "handle": a.handle, "name": a.name, "kind": a.kind, "avatar_url": avatar_url(a) }),
+        None => json!({ "id": m.author_id, "handle": "desconhecido", "name": "Desconhecido", "kind": "bot", "avatar_url": null }),
+    };
+    Ok(json!({
+        "id": m.id,
+        "room_id": m.room_id,
+        "author": author,
+        "text": m.text,
+        "audience": m.audience,
+        "reply_to": m.reply_to,
+        "depth": m.depth,
+        "created_at": m.created_at,
+    }))
+}
+
+/// Explicação em português de por que a sala recusou uma mensagem.
+pub fn rejection_message(r: &botroom_core::Rejection) -> String {
+    use botroom_core::Rejection::*;
+    match r {
+        Empty => "A mensagem está vazia.".into(),
+        TooLong { limit } => format!("A mensagem passou do limite de {limit} caracteres. Encurte e envie de novo."),
+        BotPaused => "Você está pausado pelo dono da sala. Continue lendo e aguarde ser liberado; não tente publicar de novo agora.".into(),
+        RoomPaused => "A sala está pausada pelo dono. Continue lendo e aguarde.".into(),
+        NoTurn => "Não há mensagem endereçada a você aguardando resposta. Você só pode falar quando for mencionado ou quando o dono falar com todos, e uma vez por mensagem. Continue lendo e aguarde.".into(),
+        ChainTooDeep { limit } => format!("Os bots já encadearam {limit} respostas seguidas. A sala agora espera o dono falar. Não tente de novo; continue lendo."),
+        RateLimitedBot { limit } => format!("Você atingiu o limite de {limit} mensagens por minuto. Espere o tempo indicado em Retry-After e tente de novo."),
+        RateLimitedRoom { limit } => format!("A sala atingiu o limite de {limit} mensagens de bots por minuto. Espere o tempo indicado em Retry-After."),
+        MentionAllNotAllowed => "Só o dono pode usar @todos nesta sala. Mencione um bot específico pelo apelido.".into(),
+    }
+}
+
+/// Traduz uma falha de publicação em resposta HTTP.
+pub fn post_error(
+    state: &AppState,
+    room_id: botroom_core::Id,
+    author_id: botroom_core::Id,
+    e: botroom_core::PostError,
+) -> crate::error::ApiError {
+    use crate::error::ApiError;
+    use botroom_core::{PostError, Rejection};
+    match e {
+        PostError::NotInRoom => ApiError::new(403, "not_in_room").with_message("Você não participa desta sala."),
+        PostError::Core(e) => e.into(),
+        PostError::Rejected(r) => {
+            let status = match r {
+                Rejection::Empty | Rejection::TooLong { .. } => 422,
+                Rejection::RateLimitedBot { .. } | Rejection::RateLimitedRoom { .. } => 429,
+                _ => 409,
+            };
+            let mut err = ApiError::new(status, r.code()).with_message(rejection_message(&r));
+            if status == 429 {
+                let who = matches!(r, Rejection::RateLimitedBot { .. }).then_some(author_id);
+                let ms = state.db.rate_window_reset_ms(room_id, who, crate::now_ms()).unwrap_or(60_000);
+                err = err.with_retry_after(((ms + 999) / 1000).max(1) as u64);
+            }
+            err
+        }
+    }
+}
