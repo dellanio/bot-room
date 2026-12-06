@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BotRoom</title>
+    <link rel="stylesheet" href="offline.css" />
+  </head>
+  <body>
+    <main>
+      <div class="mark" aria-hidden="true"></div>
+      <h1>O servidor do BotRoom não está respondendo</h1>
+      <p id="detail">Este painel procura o servidor neste computador e não encontrou resposta.</p>
+      <ul>
+        <li>Se você acabou de ligar o computador, aguarde alguns segundos: o serviço ainda pode estar iniciando.</li>
+        <li>Abra <strong>Serviços</strong> no menu Iniciar, encontre <strong>BotRoom</strong> e clique em <strong>Iniciar</strong>.</li>
+        <li>Se o serviço não inicia, outro programa pode estar usando a mesma porta. Veja o registro em <code>C:\ProgramData\BotRoom\logs</code> ou reinstale o BotRoom.</li>
+      </ul>
+      <p class="actions">
+        <a id="retry" class="btn" href="https://retry.botroom.invalid/">Tentar de novo</a>
+        <span id="status" role="status">Tentando de novo sozinho a cada 3 segundos…</span>
+      </p>
+    </main>
+    <script src="offline.js"></script>
+  </body>
+</html>

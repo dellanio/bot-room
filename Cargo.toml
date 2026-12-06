@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/botroom-core", "crates/botroom-hub"]
+members = ["crates/botroom-core", "crates/botroom-hub", "desktop/src-tauri"]
+# o painel desktop precisa do WebView; fica fora do `cargo test --workspace` comum
+default-members = ["crates/botroom-core", "crates/botroom-hub"]
 
 [workspace.package]
 version = "0.1.0"

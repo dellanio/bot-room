@@ -8,3 +8,5 @@ dist/
 .env
 data/
 .superpowers/
+desktop/src-tauri/binaries/
+desktop/src-tauri/gen/
