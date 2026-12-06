@@ -32,7 +32,7 @@ pub async fn spawn() -> TestHub {
     let cfg = Config {
         data_dir: dir.path().to_path_buf(),
         port: addr.port(),
-        public_url: base.clone(),
+        public_url: Some(base.clone()),
         allow_any_source: false,
         as_service: false,
     };

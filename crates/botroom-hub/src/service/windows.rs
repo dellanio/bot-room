@@ -1,6 +1,6 @@
 //! Registro do serviço no Windows, firewall, permissões e ponto de entrada.
 use super::{firewall_delete_args, http_ok, InstallPlan, ServiceCommand, SERVICE_DESCRIPTION, SERVICE_NAME};
-use crate::config::{default_data_dir, default_public_url, Config, DEFAULT_PORT};
+use crate::config::{default_data_dir, Config, DEFAULT_PORT};
 use crate::hubfile::HubFile;
 use anyhow::{anyhow, bail, Context};
 use std::ffi::OsString;
@@ -124,8 +124,8 @@ fn stop_and_wait(s: &windows_service::service::Service) -> anyhow::Result<()> {
     }
     let start = Instant::now();
     while s.query_status().map_err(explain)?.current_state != ServiceState::Stopped {
-        if start.elapsed() > Duration::from_secs(20) {
-            bail!("o serviço BotRoom não parou em 20 segundos");
+        if start.elapsed() > Duration::from_secs(30) {
+            bail!("o serviço BotRoom não parou em 30 segundos");
         }
         std::thread::sleep(Duration::from_millis(200));
     }
@@ -170,12 +170,40 @@ fn install(plan: &InstallPlan) -> anyhow::Result<()> {
 
     std::fs::create_dir_all(plan.data_dir.join("avatars"))?;
     HubFile { port: plan.port }.save(&plan.data_dir)?;
+    // Segredo novo a cada instalação: se outra conta tiver deixado um arquivo
+    // pronto nesta pasta antes de o BotRoom existir, ele não vale mais.
     let secret = plan.data_dir.join("panel.secret");
-    let has_secret = std::fs::read_to_string(&secret).map(|s| !s.trim().is_empty()).unwrap_or(false);
-    if !has_secret {
-        std::fs::write(&secret, botroom_core::token::new_token())?;
+    let _ = std::fs::remove_file(&secret);
+    std::fs::write(&secret, botroom_core::token::new_token())?;
+
+    // Fecha a pasta de dados. Se o Windows não reconhecer o usuário que
+    // instalou, segue sem ele: o painel desktop passa a pedir a senha.
+    let mut closed = false;
+    for steps in plan.data_dir_acl_attempts() {
+        // trocar o dono e limpar permissões antigas falham sem prejuízo numa pasta nova
+        let _ = run_tool("icacls", &steps[0]);
+        if run_tool("icacls", &steps[1]).is_ok() {
+            let _ = run_tool("icacls", &steps[2]);
+            closed = true;
+            break;
+        }
     }
-    run_tool("icacls", &plan.secret_acl_args(&secret))?;
+    if !closed {
+        bail!("não consegui restringir o acesso a {}", plan.data_dir.display());
+    }
+    let mut last = None;
+    for args in plan.secret_acl_attempts(&secret) {
+        match run_tool("icacls", &args) {
+            Ok(()) => {
+                last = None;
+                break;
+            }
+            Err(e) => last = Some(e),
+        }
+    }
+    if let Some(e) = last {
+        return Err(e.context("não consegui proteger o segredo do painel"));
+    }
 
     // apaga a regra antiga (se houver) para nunca acumular duas com o mesmo nome
     let _ = Command::new("netsh").args(firewall_delete_args()).output();
@@ -256,24 +284,14 @@ fn serve_as_service(data_dir: PathBuf, port: u16) -> anyhow::Result<()> {
             controls_accepted: accepts,
             exit_code: ServiceExitCode::Win32(exit),
             checkpoint: 0,
-            wait_hint: if state == ServiceState::StartPending { Duration::from_secs(30) } else { Duration::default() },
+            wait_hint: if state == ServiceState::StartPending { Duration::from_secs(10) } else { Duration::default() },
             process_id: None,
         });
     };
 
     report(ServiceState::StartPending, 0);
     let result = (|| -> anyhow::Result<()> {
-        // No boot o serviço pode subir antes do Tailscale. Espera um pouco pelo
-        // nome da rede, para o convite não sair com o nome curto da máquina.
-        let waited = Instant::now();
-        loop {
-            let t = crate::diag::read_tailscale();
-            if !t.installed || t.dns_name.is_some() || waited.elapsed() > Duration::from_secs(20) {
-                break;
-            }
-            std::thread::sleep(Duration::from_secs(1));
-        }
-        let cfg = Config { data_dir, port, public_url: default_public_url(port), allow_any_source: false, as_service: true };
+        let cfg = Config { data_dir, port, public_url: None, allow_any_source: false, as_service: true };
         let rt = tokio::runtime::Runtime::new()?;
         // Reporta "rodando" assim que o laço começa; se a porta estiver ocupada,
         // run_hub volta com erro e o serviço é reportado como parado com falha.

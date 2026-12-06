@@ -192,6 +192,8 @@ pub struct AppState {
     pub hub: Arc<Hub>,
     /// Segredo que o painel desktop usa para entrar sem senha.
     pub panel_secret: Arc<String>,
+    /// Último nome desta máquina na tailnet que o Tailscale informou.
+    tailnet_name: Arc<Mutex<Option<String>>>,
 }
 
 impl AppState {
@@ -217,12 +219,33 @@ impl AppState {
         if let Err(e) = make_private(&secret_path) {
             tracing::warn!(arquivo = %secret_path.display(), erro = %e, "não consegui restringir o acesso ao segredo do painel");
         }
+        // com endereço fixo não há por que perguntar ao Tailscale
+        let tailnet_name = if cfg.public_url.is_some() { None } else { crate::diag::read_tailscale().dns_name };
         Ok(AppState {
             db: Arc::new(db),
             cfg: Arc::new(cfg),
             hub: Arc::new(Hub::default()),
             panel_secret: Arc::new(panel_secret),
+            tailnet_name: Arc::new(Mutex::new(tailnet_name)),
         })
+    }
+
+    /// Endereço que os bots usam para chegar ao hub; vai no convite. Prefere o
+    /// nome completo da tailnet, que funciona de qualquer máquina dela; o nome
+    /// curto depende de cada cliente resolver o MagicDNS, e nem todo bot consegue.
+    pub fn public_url(&self) -> String {
+        if let Some(fixed) = &self.cfg.public_url {
+            return fixed.clone();
+        }
+        let name = self.tailnet_name.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let host = name.unwrap_or_else(|| gethostname::gethostname().to_string_lossy().to_lowercase());
+        format!("http://{host}:{}", self.cfg.port)
+    }
+
+    /// Guarda o que o Tailscale acabou de informar. Chamado por quem lê o
+    /// estado da rede, para o convite acompanhar o Tailscale sem reiniciar o hub.
+    pub fn set_tailnet_name(&self, name: Option<String>) {
+        *self.tailnet_name.lock().unwrap_or_else(|e| e.into_inner()) = name;
     }
 }
 

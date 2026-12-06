@@ -33,9 +33,12 @@ async fn diag(
         return Err(ApiError::unauthorized());
     }
     let cfg = st.cfg.clone();
+    let state = st.clone();
     let work = tokio::task::spawn_blocking(move || {
         let tailscale = read_tailscale();
-        let server = read_server(&cfg, &tailscale);
+        // o dono pode ter acabado de ligar o Tailscale: o convite já sai com o nome novo
+        state.set_tailnet_name(tailscale.dns_name.clone());
+        let server = read_server(&cfg, state.public_url(), &tailscale);
         (tailscale, server)
     });
     let (tailscale, server) = tokio::time::timeout(Duration::from_secs(8), work)

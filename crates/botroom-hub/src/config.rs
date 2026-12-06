@@ -8,8 +8,9 @@ pub struct Config {
     /// Onde ficam o banco, o segredo do painel e os ícones.
     pub data_dir: PathBuf,
     pub port: u16,
-    /// Endereço que os bots usam para chegar ao hub; vai no convite.
-    pub public_url: String,
+    /// Endereço fixo que vai no convite. Sem ele, o hub usa o nome desta
+    /// máquina na tailnet, acompanhando o Tailscale enquanto roda.
+    pub public_url: Option<String>,
     /// Desliga o filtro de origem. Só para depuração.
     pub allow_any_source: bool,
     /// Verdadeiro quando o hub foi iniciado pelo gerenciador de serviços.
@@ -24,12 +25,4 @@ pub fn default_data_dir() -> PathBuf {
     } else {
         PathBuf::from("/var/lib/botroom")
     }
-}
-
-/// Endereço que vai no convite. Prefere o nome completo da tailnet, que
-/// funciona de qualquer máquina dela; o nome curto depende de cada cliente
-/// resolver o MagicDNS, e nem todo bot consegue. Sem Tailscale, usa o nome da máquina.
-pub fn default_public_url(port: u16) -> String {
-    let host = crate::diag::read_tailscale().dns_name.unwrap_or_else(|| gethostname::gethostname().to_string_lossy().to_lowercase());
-    format!("http://{host}:{port}")
 }

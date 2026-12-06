@@ -40,7 +40,7 @@ async fn healthz() -> Json<serde_json::Value> {
 async fn invite_page(State(st): State<AppState>, Path(code): Path<String>) -> Result<Response, ApiError> {
     let bot = st.db.find_bot_by_invite(&code)?.ok_or_else(ApiError::not_found)?;
     let rooms = st.db.rooms_of_member(bot.id)?;
-    let text = invite::render_invite(&st.cfg.public_url, &bot, None, &rooms);
+    let text = invite::render_invite(&st.public_url(), &bot, None, &rooms);
     Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response())
 }
 

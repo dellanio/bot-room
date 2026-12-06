@@ -24,7 +24,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 async fn setup_status(State(st): State<AppState>) -> ApiResult<Json<Value>> {
-    Ok(Json(json!({ "needs_setup": !st.db.is_setup_done()?, "public_url": st.cfg.public_url })))
+    Ok(Json(json!({ "needs_setup": !st.db.is_setup_done()?, "public_url": st.public_url() })))
 }
 
 #[derive(Deserialize)]

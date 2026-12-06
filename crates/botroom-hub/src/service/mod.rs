@@ -15,6 +15,11 @@ pub const SERVICE_DESCRIPTION: &str = "Sala de chat para bots na sua rede Tailsc
 pub const FIREWALL_RULE: &str = "BotRoom (Tailscale)";
 /// Faixas de endereço do Tailscale: as únicas origens que a regra de firewall abre.
 pub const TAILSCALE_RANGES: &str = "100.64.0.0/10,fd7a:115c:a1e0::/48";
+/// Quanto o hub espera as conexões abertas terminarem antes de parar de vez.
+pub const SHUTDOWN_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+const TAILNET_REFRESH: std::time::Duration = std::time::Duration::from_secs(15);
+const SID_SYSTEM: &str = "*S-1-5-18";
+const SID_ADMINS: &str = "*S-1-5-32-544";
 
 #[derive(Subcommand, Debug, Clone)]
 pub enum ServiceCommand {
@@ -93,18 +98,69 @@ impl InstallPlan {
     /// Argumentos de `icacls` que deixam o segredo do painel legível só por
     /// SYSTEM, Administradores e o usuário que instalou.
     pub fn secret_acl_args(&self, secret: &Path) -> Vec<String> {
-        let mut args = vec![
-            secret.to_string_lossy().into_owned(),
-            "/inheritance:r".into(),
-            "/grant:r".into(),
-            "*S-1-5-18:F".into(),
-            "*S-1-5-32-544:F".into(),
-        ];
-        if let Some(user) = &self.grant_user {
-            args.push(format!("{user}:R"));
-        }
-        args
+        secret_acl(secret, self.grant_user.as_deref())
     }
+
+    /// O mesmo, em ordem de tentativa: com o usuário que instalou e, se o
+    /// Windows não reconhecer o nome dele, só com SYSTEM e Administradores
+    /// (o painel desktop então pede a senha).
+    pub fn secret_acl_attempts(&self, secret: &Path) -> Vec<Vec<String>> {
+        let mut attempts = vec![secret_acl(secret, self.grant_user.as_deref())];
+        if self.grant_user.is_some() {
+            attempts.push(secret_acl(secret, None));
+        }
+        attempts
+    }
+
+    /// Passos de `icacls` que fecham o diretório de dados. `C:\ProgramData`
+    /// deixa qualquer usuário criar arquivos nas subpastas; sem isto outra
+    /// conta do computador poderia ler o banco ou plantar arquivos que o
+    /// serviço, rodando como SYSTEM, abriria.
+    pub fn data_dir_acl_steps(&self) -> Vec<Vec<String>> {
+        data_dir_acl(&self.data_dir, self.grant_user.as_deref())
+    }
+
+    pub fn data_dir_acl_attempts(&self) -> Vec<Vec<Vec<String>>> {
+        let mut attempts = vec![data_dir_acl(&self.data_dir, self.grant_user.as_deref())];
+        if self.grant_user.is_some() {
+            attempts.push(data_dir_acl(&self.data_dir, None));
+        }
+        attempts
+    }
+}
+
+fn secret_acl(secret: &Path, user: Option<&str>) -> Vec<String> {
+    let mut args = vec![
+        secret.to_string_lossy().into_owned(),
+        "/inheritance:r".into(),
+        "/grant:r".into(),
+        format!("{SID_SYSTEM}:F"),
+        format!("{SID_ADMINS}:F"),
+    ];
+    if let Some(user) = user {
+        args.push(format!("{user}:R"));
+    }
+    args
+}
+
+fn data_dir_acl(dir: &Path, user: Option<&str>) -> Vec<Vec<String>> {
+    let dir = dir.to_string_lossy().into_owned();
+    let quiet = ["/T", "/C", "/Q"].map(String::from);
+    let mut own = vec![dir.clone(), "/setowner".into(), SID_ADMINS.into()];
+    own.extend(quiet.clone());
+    let mut grant = vec![
+        dir.clone(),
+        "/inheritance:r".into(),
+        "/grant:r".into(),
+        format!("{SID_SYSTEM}:(OI)(CI)F"),
+        format!("{SID_ADMINS}:(OI)(CI)F"),
+    ];
+    if let Some(user) = user {
+        grant.push(format!("{user}:(OI)(CI)RX"));
+    }
+    let mut reset = vec![format!("{dir}\\*"), "/reset".into()];
+    reset.extend(quiet);
+    vec![own, grant, reset]
 }
 
 pub fn firewall_delete_args() -> Vec<String> {
@@ -127,16 +183,48 @@ pub fn http_ok(addr: SocketAddr, path: &str, timeout: std::time::Duration) -> bo
 /// Sobe o hub e atende até `shutdown` terminar. Usado por `run` e pelo serviço.
 pub async fn run_hub(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'static) -> anyhow::Result<()> {
     let state = AppState::open(cfg.clone())?;
-    let app = crate::build_app(state);
+    let app = crate::build_app(state.clone());
     // escuta em todas as interfaces; o filtro de origem decide quem entra
     let listener = tokio::net::TcpListener::from_std(crate::net::bind_hub(cfg.port)?)?;
     if let Err(e) = (HubFile { port: cfg.port }).save(&cfg.data_dir) {
         tracing::warn!(erro = %e, "não consegui gravar hub.json; o painel desktop vai usar a porta padrão");
     }
-    tracing::info!(porta = cfg.port, dados = %cfg.data_dir.display(), endereco = %cfg.public_url, "BotRoom no ar");
-    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
-        .with_graceful_shutdown(shutdown)
-        .await?;
+    tracing::info!(porta = cfg.port, dados = %cfg.data_dir.display(), endereco = %state.public_url(), "BotRoom no ar");
+
+    // No boot o hub pode subir antes do Tailscale: continua perguntando, para
+    // o convite passar a sair com o nome da tailnet assim que ele existir.
+    if cfg.public_url.is_none() {
+        let st = state.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(TAILNET_REFRESH).await;
+                if let Ok(t) = tokio::task::spawn_blocking(crate::diag::read_tailscale).await {
+                    st.set_tailnet_name(t.dns_name);
+                }
+            }
+        });
+    }
+
+    let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+    tokio::spawn(async move {
+        shutdown.await;
+        let _ = stop_tx.send(true);
+    });
+    let mut graceful = stop_rx.clone();
+    let mut forced = stop_rx;
+    let serve = axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>())
+        .with_graceful_shutdown(async move {
+            let _ = graceful.wait_for(|stop| *stop).await;
+        });
+    tokio::select! {
+        result = async { serve.await } => result?,
+        // Esperas longas de bots e conexões do painel não terminam sozinhas:
+        // depois do prazo o hub para mesmo assim. Quem estava conectado tenta de novo.
+        _ = async {
+            let _ = forced.wait_for(|stop| *stop).await;
+            tokio::time::sleep(SHUTDOWN_GRACE).await;
+        } => tracing::info!("parando com conexões ainda abertas"),
+    }
     Ok(())
 }
 

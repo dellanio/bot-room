@@ -1,4 +1,4 @@
-use botroom_hub::config::{default_data_dir, default_public_url, Config, DEFAULT_PORT};
+use botroom_hub::config::{default_data_dir, Config, DEFAULT_PORT};
 use botroom_hub::service::{run_hub, ServiceCommand};
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
@@ -19,7 +19,7 @@ enum Command {
         data_dir: Option<PathBuf>,
         #[arg(long, default_value_t = DEFAULT_PORT)]
         port: u16,
-        /// Endereço que os bots usam para chegar ao hub (vai no convite).
+        /// Endereço que os bots usam para chegar ao hub (vai no convite). Padrão: o nome desta máquina na tailnet.
         #[arg(long)]
         public_url: Option<String>,
         /// Aceita conexões de qualquer origem. Só para depuração.
@@ -41,7 +41,7 @@ fn main() -> anyhow::Result<()> {
             let cfg = Config {
                 data_dir: data_dir.unwrap_or_else(default_data_dir),
                 port,
-                public_url: public_url.unwrap_or_else(|| default_public_url(port)),
+                public_url,
                 allow_any_source,
                 as_service: false,
             };

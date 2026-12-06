@@ -142,13 +142,13 @@ fn firewall_rule_present() -> Option<bool> {
 }
 
 /// Estado do servidor visto de dentro. Bloqueante: chame fora das threads de rede.
-pub fn read_server(cfg: &Config, tailscale: &TailscaleState) -> ServerState {
+pub fn read_server(cfg: &Config, public_url: String, tailscale: &TailscaleState) -> ServerState {
     let reachable = tailscale.ip.as_deref().and_then(|ip| ip.parse::<IpAddr>().ok()).map(|ip| {
         http_ok(SocketAddr::new(ip, cfg.port), "/healthz", Duration::from_secs(2))
     });
     ServerState {
         port: cfg.port,
-        public_url: cfg.public_url.clone(),
+        public_url,
         service: if cfg.as_service { "running" } else { "foreground" },
         reachable_via_tailnet: reachable,
         firewall_rule: firewall_rule_present(),

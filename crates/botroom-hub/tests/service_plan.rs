@@ -62,3 +62,35 @@ fn hub_file_roundtrip_and_garbage() {
     std::fs::write(dir.path().join("hub.json"), "{ não é json").unwrap();
     assert!(HubFile::load(dir.path()).is_none());
 }
+
+#[test]
+fn data_dir_is_closed_to_other_users() {
+    let steps = plan().data_dir_acl_steps();
+    let dir = r"C:\ProgramData\BotRoom".to_string();
+    // 1) a pasta passa a ser dos Administradores, mesmo que outra conta a tenha criado antes
+    assert_eq!(steps[0], [dir.as_str(), "/setowner", "*S-1-5-32-544", "/T", "/C", "/Q"]);
+    // 2) sem herança de C:\ProgramData (que deixa qualquer usuário criar arquivos)
+    assert_eq!(steps[1][0], dir);
+    for want in ["/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", r"MEU-PC\fulano:(OI)(CI)RX"] {
+        assert!(steps[1].iter().any(|x| x == want), "faltou {want}: {:?}", steps[1]);
+    }
+    // 3) o que já existia lá dentro perde as permissões antigas
+    assert_eq!(steps[2], [format!(r"{dir}\*").as_str(), "/reset", "/T", "/C", "/Q"]);
+    for step in &steps {
+        assert!(!step.iter().any(|x| x.contains("S-1-5-32-545") || x.contains("S-1-1-0")), "nada para Usuários ou Todos");
+    }
+}
+
+#[test]
+fn acl_falls_back_when_the_installing_user_is_unknown() {
+    let secret = PathBuf::from(r"C:\ProgramData\BotRoom\panel.secret");
+    let attempts = plan().secret_acl_attempts(&secret);
+    assert_eq!(attempts.len(), 2);
+    assert!(attempts[0].iter().any(|x| x.ends_with(":R")));
+    assert!(!attempts[1].iter().any(|x| x.contains("fulano")), "a segunda tentativa não depende do nome do usuário");
+    let dirs = plan().data_dir_acl_attempts();
+    assert_eq!(dirs.len(), 2);
+    assert!(!dirs[1].iter().flatten().any(|x| x.contains("fulano")));
+    let none = InstallPlan { grant_user: None, ..plan() };
+    assert_eq!(none.secret_acl_attempts(&secret).len(), 1);
+}

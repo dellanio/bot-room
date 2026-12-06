@@ -8,6 +8,10 @@
     DetailPrint "Parando o serviço BotRoom..."
     nsExec::ExecToLog '"$INSTDIR\botroom-hub.exe" service stop'
     Pop $0
+    ${If} $0 != "0"
+      MessageBox MB_OK|MB_ICONSTOP "Não consegui parar o serviço BotRoom, então os arquivos não podem ser trocados.$\r$\n$\r$\nAbra Serviços no menu Iniciar, pare o BotRoom e execute este instalador de novo." /SD IDOK
+      Abort "O serviço BotRoom não parou."
+    ${EndIf}
   ${EndIf}
 !macroend
 
@@ -15,8 +19,8 @@
   DetailPrint "Registrando e iniciando o serviço BotRoom..."
   nsExec::ExecToLog '"$INSTDIR\botroom-hub.exe" service install'
   Pop $0
-  ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONEXCLAMATION "O BotRoom foi copiado, mas o serviço não iniciou.$\r$\n$\r$\nA causa mais comum é outro programa usando a mesma porta. Abra o BotRoom para ver o motivo e o que fazer." /SD IDOK
+  ${If} $0 != "0"
+    MessageBox MB_OK|MB_ICONEXCLAMATION "O BotRoom foi copiado, mas a preparação do serviço não terminou.$\r$\n$\r$\nA causa mais comum é outro programa usando a mesma porta. Abra o BotRoom para ver se o servidor responde; o motivo fica registrado em C:\ProgramData\BotRoom\logs." /SD IDOK
   ${EndIf}
 !macroend
 
