@@ -7,8 +7,15 @@
     <link rel="stylesheet" href="offline.css" />
   </head>
   <body>
+    <div class="orbs" aria-hidden="true"><span></span><span></span><span></span></div>
     <main>
-      <div class="mark" aria-hidden="true"></div>
+      <svg class="mark" width="44" height="44" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="15" cy="15.5" r="11" fill="#F8FAFC" />
+        <rect x="13.5" y="10.2" width="2.4" height="5.2" rx="1.2" transform="rotate(-14 13.5 10.2)" fill="#14161D" />
+        <rect x="18.2" y="9.2" width="2.4" height="5.2" rx="1.2" transform="rotate(-14 18.2 9.2)" fill="#14161D" />
+        <circle cx="24.5" cy="24.5" r="6" fill="#F59E0B" stroke="#1a1c24" stroke-width="2" />
+        <path d="M24.5 20.9l1.1 2.5 2.7.3-2 1.8.6 2.6-2.4-1.4-2.4 1.4.6-2.6-2-1.8 2.7-.3z" fill="#fff" />
+      </svg>
       <h1>O servidor do BotRoom não está respondendo</h1>
       <p id="detail">Este painel procura o servidor neste computador e não encontrou resposta.</p>
       <ul>

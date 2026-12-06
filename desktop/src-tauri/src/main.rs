@@ -88,7 +88,7 @@ fn main() {
             let nav_wake = wake_tx.clone();
             WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
                 .title("BotRoom")
-                .inner_size(1100.0, 760.0)
+                .inner_size(1360.0, 860.0)
                 .min_inner_size(380.0, 560.0)
                 .initialization_script(format!("window.__BOTROOM_PORT = {port};"))
                 .on_navigation(move |url| match classify_navigation(url.as_str(), port) {
