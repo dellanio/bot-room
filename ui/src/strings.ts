@@ -178,6 +178,16 @@ export const t = {
     count: (n: number) => (n === 1 ? "1 bot" : `${n} bots`),
     mode: { http: "HTTP", mcp: "MCP", webhook: "Webhook", listener: "Ouvinte" } as Record<string, string>,
   },
+  inspector: {
+    bots: "Bots na sala",
+    antiLoop: "Proteção anti-laço",
+    chain: "Respostas encadeadas",
+    botRate: "Mensagens por minuto, por bot",
+    roomRate: "Mensagens por minuto, na sala",
+    saved: "Salvo",
+    saveFailed: "Não consegui gravar. Os controles voltaram ao que está valendo.",
+    nameInvalid: "O nome precisa ter de 1 a 60 caracteres.",
+  },
   invite: {
     title: (name: string) => `Convite de ${name}`,
     warning: "Este é o único momento em que o token aparece. Se perder, gere um novo convite.",

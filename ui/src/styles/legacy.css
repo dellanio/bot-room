@@ -1,12 +1,4 @@
 /* Regras antigas ainda não reescritas; cada tarefa do redesenho tira um bloco daqui. */
-/* ---------- membros ---------- */
-.member { display: flex; align-items: center; gap: 0.625rem; padding: 0.4rem 0.5rem; border-radius: var(--radius); }
-.member-main { display: grid; min-width: 0; flex: 1; }
-.member-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.member-sub { font-size: 0.8125rem; color: var(--text-2); display: flex; flex-wrap: wrap; align-items: center; }
-.member-error { font-size: 0.75rem; color: var(--danger-text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.members-empty { padding: 0.5rem; font-size: 0.875rem; color: var(--text-2); }
-
 /* ---------- páginas de gestão ---------- */
 .page { overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
 .page-inner { max-width: 56rem; margin: 0 auto; padding: 1.5rem max(1rem, env(safe-area-inset-right)) 3rem max(1rem, env(safe-area-inset-left)); display: grid; gap: 1.5rem; }

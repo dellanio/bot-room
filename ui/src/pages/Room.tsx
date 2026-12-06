@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { Composer } from "../components/Composer";
 import { Drawer } from "../components/Drawer";
-import { MemberList } from "../components/MemberList";
+import { Inspector } from "../components/Inspector";
 import { MessageList } from "../components/MessageList";
 import { Rail } from "../components/Rail";
 import { RoomList } from "../components/RoomList";
@@ -282,7 +282,15 @@ export function Room() {
 
           {layout === "wide" && !inspectorOn ? null : (
             <Drawer side="right" modal={layout !== "wide"} open={inspectorOpen} onClose={() => setInspectorOpen(false)} label={t.shell.inspector}>
-              <MemberList members={members} onTogglePause={togglePause} />
+              <Inspector
+                room={room}
+                members={members}
+                highlight={maker}
+                onTogglePause={togglePause}
+                onRoomSaved={(r) => setRooms((list) => list.map((x) => (x.id === r.id ? r : x)))}
+                onInvite={invite}
+                onError={fail}
+              />
             </Drawer>
           )}
         </div>
