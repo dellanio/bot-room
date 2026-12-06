@@ -5,6 +5,13 @@ import type { MemberStatus } from "../types";
 
 const PATHS: Record<string, ReactNode> = {
   send: <path d="M4 12l16-8-6 16-3-7-7-1z" />,
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="M7 11l5 5 5-5" />
+      <path d="M5 20h14" />
+    </>
+  ),
   pause: (
     <>
       <path d="M8 5v14" />

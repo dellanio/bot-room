@@ -1,4 +1,4 @@
-import type { AuditEvent, InviteResult, Member, Message, Room, RoomSettings } from "./types";
+import type { AuditEvent, Diag, InviteResult, Member, Message, Room, RoomSettings } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -40,6 +40,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 export const api = {
   health: () => call<{ ok: boolean; version: string }>("GET", "/healthz"),
   setupStatus: () => call<{ needs_setup: boolean; public_url: string }>("GET", "/api/v1/setup"),
+  diag: () => call<Diag>("GET", "/api/v1/diag"),
   setup: (name: string, handle: string, password: string) =>
     call<Member>("POST", "/api/v1/setup", { name, handle, password }),
   login: (password: string) => call<{ ok: boolean }>("POST", "/api/v1/session", { password }),

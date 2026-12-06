@@ -4,7 +4,7 @@ import { InvitePanel } from "../components/InvitePanel";
 import { Check, Icon, StatusDot } from "../components/ui";
 import { isValidHandle, suggestHandle } from "../mentions";
 import { t } from "../strings";
-import type { InviteResult, Member } from "../types";
+import type { Diag, InviteResult, Member } from "../types";
 
 type Health = "pending" | "ok" | "fail";
 
@@ -28,8 +28,61 @@ function useHealth(): Health {
   return health;
 }
 
-function Steps({ current }: { current: 0 | 1 }) {
-  const labels = [t.setup.steps.server, t.setup.steps.bot];
+/** Lê a rede e o servidor a cada 3 s. `failed` indica que a última leitura não chegou. */
+function useDiag(): { diag: Diag | null; failed: boolean } {
+  const [state, setState] = useState<{ diag: Diag | null; failed: boolean }>({ diag: null, failed: false });
+  useEffect(() => {
+    let alive = true;
+    const probe = () =>
+      api
+        .diag()
+        .then((diag) => alive && setState({ diag, failed: false }))
+        .catch(() => alive && setState((s) => ({ diag: s.diag, failed: true })));
+    void probe();
+    const id = window.setInterval(probe, 3000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, []);
+  return state;
+}
+
+/**
+ * Campo de apelido que nasce sugerido a partir do nome. Enquanto a pessoa não
+ * mexeu nele, o que ela digita substitui a sugestão em vez de emendar nela.
+ */
+function useHandleField(name: string) {
+  const [handle, setHandle] = useState("");
+  const [touched, setTouched] = useState(false);
+  const suggestion = suggestHandle(name);
+  const value = touched ? handle : suggestion;
+  const ok = isValidHandle(value);
+  const inputProps = {
+    value,
+    onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+      if (!touched) e.target.select();
+    },
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      let next = e.target.value.toLowerCase();
+      if (!touched && suggestion !== "" && next.length > suggestion.length && next.startsWith(suggestion)) {
+        next = next.slice(suggestion.length);
+      }
+      setTouched(true);
+      setHandle(next);
+    },
+    autoCapitalize: "none",
+    autoCorrect: "off",
+    spellCheck: false,
+    maxLength: 32,
+    "aria-invalid": value !== "" && !ok,
+    required: true,
+  } as const;
+  return { value, ok, inputProps };
+}
+
+function Steps({ current }: { current: 0 | 1 | 2 }) {
+  const labels = [t.setup.steps.network, t.setup.steps.server, t.setup.steps.bot];
   return (
     <ol className="steps" aria-label="Etapas">
       {labels.map((label, i) => (
@@ -42,18 +95,71 @@ function Steps({ current }: { current: 0 | 1 }) {
   );
 }
 
+type CheckState = "ok" | "fail" | "pending";
+
+function NetworkStep({ onDone }: { onDone: () => void }) {
+  const { diag, failed } = useDiag();
+  const ts = diag?.tailscale;
+  const problem = ts?.problem ?? null;
+
+  // cada item só é avaliado quando o anterior passou
+  const installed: CheckState = !ts ? "pending" : ts.installed ? "ok" : "fail";
+  const connected: CheckState = installed !== "ok" || !ts ? "pending" : ts.running && ts.logged_in ? "ok" : "fail";
+  const named: CheckState = connected !== "ok" || !ts ? "pending" : ts.dns_name ? "ok" : "fail";
+  const allGreen = !failed && installed === "ok" && connected === "ok" && named === "ok";
+  const blocked = (state: CheckState) => (ts && state === "pending" ? t.setup.network.waitingAbove : null);
+
+  return (
+    <div className="stack">
+      <h2>{t.setup.network.title}</h2>
+      <p className="muted">{t.setup.network.intro}</p>
+      {failed ? (
+        <p className="callout callout-error" role="alert">
+          {t.setup.network.unreachable}
+        </p>
+      ) : null}
+      <ul className="checks" aria-live="polite">
+        <Check state={installed} title={t.setup.network.installed}>
+          {problem === "not_installed" ? (
+            <>
+              <div>{t.setup.network.fix.not_installed}</div>
+              <a className="btn" href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">
+                <Icon name="download" size={16} />
+                {t.setup.network.download}
+              </a>
+            </>
+          ) : null}
+        </Check>
+        <Check state={connected} title={t.setup.network.connected}>
+          {problem === "stopped" || problem === "logged_out" ? t.setup.network.fix[problem] : blocked(connected)}
+        </Check>
+        <Check state={named} title={t.setup.network.name}>
+          {ts?.dns_name ? <code className="address">{ts.dns_name}</code> : problem === "no_name" ? t.setup.network.fix.no_name : blocked(named)}
+        </Check>
+      </ul>
+      {ts && ts.machines_total > 0 ? <p className="muted">{t.setup.network.machines(ts.machines_total, ts.machines_online)}</p> : null}
+      <div className="actions">
+        <button type="button" className="btn btn-primary" disabled={!allGreen} onClick={onDone}>
+          {t.setup.network.next}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function ServerStep({ publicUrl, onDone }: { publicUrl: string; onDone: () => void }) {
   const health = useHealth();
+  const { diag } = useDiag();
+  const server = diag?.server;
   const [name, setName] = useState("");
-  const [handle, setHandle] = useState("");
-  const [handleTouched, setHandleTouched] = useState(false);
+  const handle = useHandleField(name);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const effectiveHandle = handleTouched ? handle : suggestHandle(name);
-  const handleOk = isValidHandle(effectiveHandle);
-  const canSubmit = name.trim() !== "" && handleOk && password.length >= 8 && health === "ok" && !busy;
+  const canSubmit = name.trim() !== "" && handle.ok && password.length >= 8 && health === "ok" && !busy;
+  const address = server?.public_url || publicUrl;
+  const reachable: CheckState = !server ? "pending" : server.reachable_via_tailnet === false ? "fail" : "ok";
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +167,7 @@ function ServerStep({ publicUrl, onDone }: { publicUrl: string; onDone: () => vo
     setBusy(true);
     setError(null);
     try {
-      await api.setup(name.trim(), effectiveHandle, password);
+      await api.setup(name.trim(), handle.value, password);
       onDone();
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
@@ -84,13 +190,27 @@ function ServerStep({ publicUrl, onDone }: { publicUrl: string; onDone: () => vo
   return (
     <form onSubmit={submit} className="stack">
       <h2>{t.setup.serverTitle}</h2>
-      <ul className="checks">
+      <ul className="checks" aria-live="polite">
         <Check state={health} title={t.setup.checks.server}>
           {health === "fail" ? t.setup.checks.serverFail : null}
         </Check>
-        <Check state={publicUrl ? "ok" : "pending"} title={t.setup.checks.address}>
-          <code className="address">{publicUrl}</code>
-          <div>{t.setup.checks.addressHint}</div>
+        <Check state={server ? "ok" : "pending"} title={server?.service === "foreground" ? t.setup.checks.serviceManualTitle : t.setup.checks.service}>
+          {server ? (server.service === "running" ? t.setup.checks.serviceOk : t.setup.checks.serviceManual) : null}
+        </Check>
+        {server && server.firewall_rule === null ? null : (
+          <Check state={!server ? "pending" : server.firewall_rule ? "ok" : "fail"} title={t.setup.checks.firewall}>
+            {server && server.firewall_rule === false ? t.setup.checks.firewallFail : null}
+          </Check>
+        )}
+        <Check state={reachable} title={t.setup.checks.reachable}>
+          <code className="address">{address}</code>
+          <div>
+            {server?.reachable_via_tailnet === false
+              ? t.setup.checks.reachableFail
+              : server?.reachable_via_tailnet === null
+                ? t.setup.checks.reachableUnknown
+                : t.setup.checks.addressHint}
+          </div>
         </Check>
       </ul>
 
@@ -102,21 +222,9 @@ function ServerStep({ publicUrl, onDone }: { publicUrl: string; onDone: () => vo
         <span>{t.setup.handle}</span>
         <div className="input-prefix">
           <span aria-hidden="true">@</span>
-          <input
-            value={effectiveHandle}
-            onChange={(e) => {
-              setHandleTouched(true);
-              setHandle(e.target.value.toLowerCase());
-            }}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={32}
-            aria-invalid={effectiveHandle !== "" && !handleOk}
-            required
-          />
+          <input {...handle.inputProps} />
         </div>
-        <small>{effectiveHandle !== "" && !handleOk ? t.bots.handleInvalid : t.setup.handleHint}</small>
+        <small>{handle.value !== "" && !handle.ok ? t.bots.handleInvalid : t.setup.handleHint}</small>
       </label>
       <label className="field">
         <span>{t.setup.password}</span>
@@ -140,15 +248,11 @@ function ServerStep({ publicUrl, onDone }: { publicUrl: string; onDone: () => vo
 
 function BotStep({ onDone }: { onDone: () => void }) {
   const [name, setName] = useState("");
-  const [handle, setHandle] = useState("");
-  const [handleTouched, setHandleTouched] = useState(false);
+  const handle = useHandleField(name);
   const [result, setResult] = useState<InviteResult | null>(null);
   const [bot, setBot] = useState<Member | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const effectiveHandle = handleTouched ? handle : suggestHandle(name);
-  const handleOk = isValidHandle(effectiveHandle);
 
   // testador de conexão: acompanha o bot até ele aparecer
   useEffect(() => {
@@ -169,11 +273,11 @@ function BotStep({ onDone }: { onDone: () => void }) {
 
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !handleOk || busy) return;
+    if (!name.trim() || !handle.ok || busy) return;
     setBusy(true);
     setError(null);
     try {
-      setResult(await api.createBot(name.trim(), effectiveHandle, ""));
+      setResult(await api.createBot(name.trim(), handle.value, ""));
     } catch (err) {
       const code = err instanceof ApiError ? err.code : "";
       setError(code === "handle_taken" ? t.bots.handleTaken : code === "invalid_handle" ? t.bots.handleInvalid : t.errors.generic);
@@ -213,21 +317,9 @@ function BotStep({ onDone }: { onDone: () => void }) {
         <span>{t.bots.handle}</span>
         <div className="input-prefix">
           <span aria-hidden="true">@</span>
-          <input
-            value={effectiveHandle}
-            onChange={(e) => {
-              setHandleTouched(true);
-              setHandle(e.target.value.toLowerCase());
-            }}
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            maxLength={32}
-            aria-invalid={effectiveHandle !== "" && !handleOk}
-            required
-          />
+          <input {...handle.inputProps} />
         </div>
-        <small>{effectiveHandle !== "" && !handleOk ? t.bots.handleInvalid : t.bots.handleHint}</small>
+        <small>{handle.value !== "" && !handle.ok ? t.bots.handleInvalid : t.bots.handleHint}</small>
       </label>
       {error ? (
         <p className="callout callout-error" role="alert">
@@ -238,7 +330,7 @@ function BotStep({ onDone }: { onDone: () => void }) {
         <button type="button" className="btn btn-quiet" onClick={onDone}>
           {t.setup.skip}
         </button>
-        <button type="submit" className="btn btn-primary" disabled={!name.trim() || !handleOk || busy}>
+        <button type="submit" className="btn btn-primary" disabled={!name.trim() || !handle.ok || busy}>
           {busy ? t.common.saving : t.bots.create}
         </button>
       </div>
@@ -246,16 +338,22 @@ function BotStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Assistente de primeira execução. O passo "Rede" (Tailscale) entra na próxima versão. */
-export function Setup({ publicUrl, startAt, onDone }: { publicUrl: string; startAt: 0 | 1; onDone: () => void }) {
-  const [step, setStep] = useState<0 | 1>(startAt);
+/** Assistente de primeira execução: Rede, Servidor, Primeiro bot. */
+export function Setup({ publicUrl, startAt, onDone }: { publicUrl: string; startAt: 0 | 1 | 2; onDone: () => void }) {
+  const [step, setStep] = useState<0 | 1 | 2>(startAt);
   return (
     <main className="gate">
       <div className="gate-card gate-wide">
         <h1>{t.setup.title}</h1>
         <p className="muted">{t.setup.intro}</p>
         <Steps current={step} />
-        {step === 0 ? <ServerStep publicUrl={publicUrl} onDone={() => setStep(1)} /> : <BotStep onDone={onDone} />}
+        {step === 0 ? (
+          <NetworkStep onDone={() => setStep(1)} />
+        ) : step === 1 ? (
+          <ServerStep publicUrl={publicUrl} onDone={() => setStep(2)} />
+        ) : (
+          <BotStep onDone={onDone} />
+        )}
       </div>
     </main>
   );

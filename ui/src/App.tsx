@@ -15,7 +15,7 @@ import type { Member } from "./types";
 type Phase =
   | { kind: "loading" }
   | { kind: "offline" }
-  | { kind: "setup"; publicUrl: string; startAt: 0 | 1 }
+  | { kind: "setup"; publicUrl: string; startAt: 0 | 1 | 2 }
   | { kind: "login" }
   | { kind: "app"; me: Member };
 

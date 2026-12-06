@@ -76,6 +76,31 @@ export interface AuditEvent {
   detail: Record<string, unknown>;
 }
 
+export interface TailscaleDiag {
+  installed: boolean;
+  running: boolean;
+  logged_in: boolean;
+  dns_name: string | null;
+  ip: string | null;
+  /** Máquinas da rede, contando esta. */
+  machines_total: number;
+  machines_online: number;
+  problem: "not_installed" | "stopped" | "logged_out" | "no_name" | null;
+}
+
+export interface ServerDiag {
+  port: number;
+  public_url: string;
+  service: "running" | "foreground";
+  reachable_via_tailnet: boolean | null;
+  firewall_rule: boolean | null;
+}
+
+export interface Diag {
+  tailscale: TailscaleDiag;
+  server: ServerDiag;
+}
+
 export interface InviteResult {
   bot: Member;
   token: string;
