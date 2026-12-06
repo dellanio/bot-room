@@ -144,6 +144,7 @@ mod tests {
             last_seen_at: None,
             last_error: None,
             avatar: None,
+            provider: Provider::Other,
             created_at: 0,
         }
     }

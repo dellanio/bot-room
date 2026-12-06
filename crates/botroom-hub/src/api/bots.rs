@@ -98,7 +98,7 @@ async fn create(State(st): State<AppState>, _s: OwnerSession, Json(body): Json<C
     for id in &room_ids {
         st.db.get_room(*id)?.ok_or_else(|| ApiError::new(422, "unknown_room"))?;
     }
-    let nb = match st.db.create_bot(&body.name, &body.handle, &body.description, now) {
+    let nb = match st.db.create_bot(&body.name, &body.handle, &body.description, botroom_core::Provider::Other, now) {
         Ok(nb) => nb,
         Err(CoreError::Conflict) => {
             return Err(ApiError::new(409, "handle_taken").with_message("Já existe alguém com esse apelido."))
@@ -129,7 +129,7 @@ async fn update(
     Json(body): Json<UpdateBody>,
 ) -> ApiResult<Json<Value>> {
     let before = bot_or_404(&st, id)?;
-    let m = st.db.update_member(id, body.name.as_deref(), body.description.as_deref(), body.paused)?;
+    let m = st.db.update_member(id, body.name.as_deref(), body.description.as_deref(), body.paused, None)?;
     let now = now_ms();
     if m.paused != before.paused {
         let kind = if m.paused { "bot_paused" } else { "bot_resumed" };

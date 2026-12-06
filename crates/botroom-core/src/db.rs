@@ -51,6 +51,8 @@ CREATE TABLE sessions(token_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, 
 CREATE TABLE config(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 "#;
 
+const MIGRATION_2: &str = "ALTER TABLE members ADD COLUMN provider TEXT NOT NULL DEFAULT 'other';";
+
 impl Db {
     pub fn open(path: &Path) -> Result<Db> {
         Self::init(Connection::open(path)?)
@@ -69,6 +71,12 @@ impl Db {
             let tx = conn.transaction()?;
             tx.execute_batch(MIGRATION_1)?;
             tx.pragma_update(None, "user_version", 1)?;
+            tx.commit()?;
+        }
+        if version < 2 {
+            let tx = conn.transaction()?;
+            tx.execute_batch(MIGRATION_2)?;
+            tx.pragma_update(None, "user_version", 2)?;
             tx.commit()?;
         }
         Ok(Db { conn: Mutex::new(conn) })
@@ -95,7 +103,29 @@ mod tests {
         let v: i64 = db
             .with(|c| Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))?))
             .unwrap();
-        assert_eq!(v, 1);
+        assert_eq!(v, 2);
+    }
+
+    #[test]
+    fn version_1_database_gains_provider_other() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("b.db");
+        {
+            let c = Connection::open(&p).unwrap();
+            c.execute_batch(MIGRATION_1).unwrap();
+            c.pragma_update(None, "user_version", 1).unwrap();
+            c.execute("INSERT INTO members(kind,name,handle,created_at) VALUES ('bot','Grok','grok',1)", []).unwrap();
+        }
+        let db = Db::open(&p).unwrap();
+        let (v, prov): (i64, String) = db
+            .with(|c| {
+                Ok((
+                    c.query_row("PRAGMA user_version", [], |r| r.get(0))?,
+                    c.query_row("SELECT provider FROM members WHERE handle='grok'", [], |r| r.get(0))?,
+                ))
+            })
+            .unwrap();
+        assert_eq!((v, prov.as_str()), (2, "other"));
     }
 
     #[test]

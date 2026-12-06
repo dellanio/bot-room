@@ -56,6 +56,58 @@ impl EntryMode {
     }
 }
 
+/// Fabricante do bot. Só muda a aparência no painel (ícone, selo, destaque).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Provider {
+    Xai,
+    Anthropic,
+    Openai,
+    Google,
+    Dotz,
+    Muse,
+    #[default]
+    Other,
+}
+
+impl Provider {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Provider::Xai => "xai",
+            Provider::Anthropic => "anthropic",
+            Provider::Openai => "openai",
+            Provider::Google => "google",
+            Provider::Dotz => "dotz",
+            Provider::Muse => "muse",
+            Provider::Other => "other",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "xai" => Provider::Xai,
+            "anthropic" => Provider::Anthropic,
+            "openai" => Provider::Openai,
+            "google" => Provider::Google,
+            "dotz" => Provider::Dotz,
+            "muse" => Provider::Muse,
+            "other" => Provider::Other,
+            _ => return None,
+        })
+    }
+    /// Nome para mostrar a pessoas (e no convite).
+    pub fn label(self) -> &'static str {
+        match self {
+            Provider::Xai => "xAI",
+            Provider::Anthropic => "Anthropic",
+            Provider::Openai => "OpenAI",
+            Provider::Google => "Google",
+            Provider::Dotz => "Dotz",
+            Provider::Muse => "Muse",
+            Provider::Other => "Outros",
+        }
+    }
+}
+
 /// Limites e regras de uma sala. Os padrões são os do documento de design.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -106,6 +158,7 @@ pub struct Member {
     pub last_error: Option<String>,
     /// Nome do arquivo do ícone em `<data_dir>/avatars`, se houver.
     pub avatar: Option<String>,
+    pub provider: Provider,
     pub created_at: i64,
 }
 

@@ -88,7 +88,7 @@ mod tests {
         let mut room = db.ensure_default_room(0).unwrap();
         room.settings.max_chain_depth = 4;
         room.settings.bot_msgs_per_min = 9;
-        let bot = db.create_bot("Grok Bot", "grok", "", 0).unwrap().member;
+        let bot = db.create_bot("Grok Bot", "grok", "", botroom_core::Provider::Other, 0).unwrap().member;
         (bot, vec![room])
     }
 

@@ -1,7 +1,7 @@
 use super::rooms::{is_unique_violation, room_from_row, ROOM_COLS};
 use crate::db::{CoreError, Db, Result};
 use crate::mention::is_valid_handle;
-use crate::model::{EntryMode, Id, Member, MemberKind, Room};
+use crate::model::{EntryMode, Id, Member, MemberKind, Provider, Room};
 use crate::token::{hash_token, new_code, new_token};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
@@ -14,12 +14,13 @@ pub struct NewBot {
 }
 
 pub(crate) const MEMBER_COLS: &str = "m.id, m.kind, m.name, m.handle, m.description, m.paused, \
-    m.token_hash IS NOT NULL, m.bound_node, m.entry_mode, m.last_seen_at, m.last_error, m.avatar, m.created_at";
+    m.token_hash IS NOT NULL, m.bound_node, m.entry_mode, m.last_seen_at, m.last_error, m.avatar, m.created_at, m.provider";
 
 pub(crate) fn member_from_row(r: &Row) -> rusqlite::Result<Member> {
     let kind: String = r.get(1)?;
     let handle: String = r.get(3)?;
     let mode: Option<String> = r.get(8)?;
+    let provider: String = r.get(13)?;
     Ok(Member {
         id: r.get(0)?,
         kind: MemberKind::parse(&kind).unwrap_or(MemberKind::Bot),
@@ -34,6 +35,7 @@ pub(crate) fn member_from_row(r: &Row) -> rusqlite::Result<Member> {
         last_seen_at: r.get(9)?,
         last_error: r.get(10)?,
         avatar: r.get(11)?,
+        provider: Provider::parse(&provider).unwrap_or_default(),
         created_at: r.get(12)?,
     })
 }
@@ -124,10 +126,18 @@ impl Db {
         })
     }
 
-    pub fn create_bot(&self, name: &str, handle: &str, description: &str, now: i64) -> Result<NewBot> {
+    pub fn create_bot(
+        &self,
+        name: &str,
+        handle: &str,
+        description: &str,
+        provider: Provider,
+        now: i64,
+    ) -> Result<NewBot> {
         self.with(|c| {
             let tx = c.transaction()?;
             let id = insert_member(&tx, MemberKind::Bot, name, handle, description, now)?;
+            tx.execute("UPDATE members SET provider = ?1 WHERE id = ?2", params![provider.as_str(), id])?;
             let nb = issue_token(&tx, id)?;
             tx.commit()?;
             Ok(nb)
@@ -140,6 +150,7 @@ impl Db {
         name: Option<&str>,
         description: Option<&str>,
         paused: Option<bool>,
+        provider: Option<Provider>,
     ) -> Result<Member> {
         self.with(|c| {
             let tx = c.transaction()?;
@@ -151,6 +162,9 @@ impl Db {
             }
             if let Some(p) = paused {
                 tx.execute("UPDATE members SET paused = ?1 WHERE id = ?2", params![p, id])?;
+            }
+            if let Some(p) = provider {
+                tx.execute("UPDATE members SET provider = ?1 WHERE id = ?2", params![p.as_str(), id])?;
             }
             let m = get_member(&tx, id)?.ok_or(CoreError::NotFound)?;
             tx.commit()?;

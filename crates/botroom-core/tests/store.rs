@@ -16,8 +16,8 @@ struct Fx {
 fn populate(db: Db) -> Fx {
     let room = db.ensure_default_room(T0).unwrap().id;
     let dono = db.create_human("Dono", "dono", T0).unwrap().id;
-    let grok = db.create_bot("Grok Bot", "grok", "", T0).unwrap().member.id;
-    let muse = db.create_bot("Muse", "muse", "", T0).unwrap().member.id;
+    let grok = db.create_bot("Grok Bot", "grok", "", Provider::Other, T0).unwrap().member.id;
+    let muse = db.create_bot("Muse", "muse", "", Provider::Other, T0).unwrap().member.id;
     for m in [dono, grok, muse] {
         db.add_to_room(room, m, T0).unwrap();
     }
@@ -173,14 +173,14 @@ fn state_survives_reopen() {
 #[test]
 fn not_in_room_is_rejected() {
     let f = fixture();
-    let outsider = f.db.create_bot("Fora", "fora", "", T0).unwrap().member.id;
+    let outsider = f.db.create_bot("Fora", "fora", "", Provider::Other, T0).unwrap().member.id;
     assert!(matches!(f.db.post_message(f.room, outsider, "oi", None, T0), Err(PostError::NotInRoom)));
 }
 
 #[test]
 fn unknown_and_foreign_mentions_are_ignored() {
     let f = fixture();
-    let outsider = f.db.create_bot("Fora", "fora", "", T0).unwrap().member.id;
+    let outsider = f.db.create_bot("Fora", "fora", "", Provider::Other, T0).unwrap().member.id;
     let m = f.db.post_message(f.room, f.dono, "@fora @ninguem @grok oi", None, T0).unwrap();
     assert_eq!(m.audience, Audience::Members(vec![f.grok]));
     let other_room = f.db.create_room("outra", "Outra", T0).unwrap().id;
@@ -191,7 +191,7 @@ fn unknown_and_foreign_mentions_are_ignored() {
 #[test]
 fn token_lookup_and_revocation() {
     let f = fixture();
-    let nb = f.db.create_bot("Hermes", "hermes", "mensageiro", T0).unwrap();
+    let nb = f.db.create_bot("Hermes", "hermes", "mensageiro", Provider::Other, T0).unwrap();
     assert!(nb.member.has_token);
     assert_eq!(f.db.find_bot_by_token(&nb.token).unwrap().unwrap().id, nb.member.id);
     assert_eq!(f.db.find_bot_by_invite(&nb.invite_code).unwrap().unwrap().id, nb.member.id);
@@ -210,9 +210,9 @@ fn token_lookup_and_revocation() {
 #[test]
 fn duplicate_handle_fails_case_insensitive() {
     let f = fixture();
-    assert!(matches!(f.db.create_bot("Outro", "GROK", "", T0), Err(CoreError::Invalid(_))));
-    assert!(matches!(f.db.create_bot("Outro", "grok", "", T0), Err(CoreError::Conflict)));
-    assert!(matches!(f.db.create_bot("Outro", "todos", "", T0), Err(CoreError::Invalid(_))));
+    assert!(matches!(f.db.create_bot("Outro", "GROK", "", Provider::Other, T0), Err(CoreError::Invalid(_))));
+    assert!(matches!(f.db.create_bot("Outro", "grok", "", Provider::Other, T0), Err(CoreError::Conflict)));
+    assert!(matches!(f.db.create_bot("Outro", "todos", "", Provider::Other, T0), Err(CoreError::Invalid(_))));
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn deleted_bot_keeps_history_and_frees_handle() {
     assert!(f.db.list_room_members(f.room).unwrap().iter().all(|b| b.id != f.grok));
     assert_eq!(f.db.messages_after(f.room, 0, 10).unwrap().last().unwrap().id, m.id);
     assert_eq!(f.db.get_member(f.grok).unwrap().unwrap().name, "Grok Bot");
-    f.db.create_bot("Grok 2", "grok", "", T0).unwrap();
+    f.db.create_bot("Grok 2", "grok", "", Provider::Other, T0).unwrap();
 }
 
 #[test]
@@ -243,7 +243,7 @@ fn new_member_starts_20_messages_back() {
     for i in 0..25 {
         ids.push(f.db.post_message(f.room, f.dono, "@dono nota", None, T0 + i).unwrap().id);
     }
-    let late = f.db.create_bot("Dotz", "dotz", "", T0).unwrap().member.id;
+    let late = f.db.create_bot("Dotz", "dotz", "", Provider::Other, T0).unwrap().member.id;
     f.db.add_to_room(f.room, late, T0 + 100).unwrap();
     let cursor = f.db.read_cursor(f.room, late).unwrap();
     let seen = f.db.messages_after(f.room, cursor, 100).unwrap();
@@ -359,4 +359,19 @@ fn chain_stopped_turn_does_not_block_later_replies() {
     // sem reply_to, como um bot simples faria
     let m = f.db.post_message(f.room, f.grok, "continuando", None, later + 1).unwrap();
     assert_eq!(m.depth, 1);
+}
+
+#[test]
+fn bot_provider_is_stored_and_editable() {
+    let db = Db::open_in_memory().unwrap();
+    let nb = db.create_bot("Grok", "grok", "", Provider::Xai, 1).unwrap();
+    assert_eq!(nb.member.provider, Provider::Xai);
+    let m = db.update_member(nb.member.id, None, None, None, Some(Provider::Anthropic)).unwrap();
+    assert_eq!(m.provider, Provider::Anthropic);
+    assert_eq!(db.update_member(m.id, Some("G2"), None, None, None).unwrap().provider, Provider::Anthropic);
+    assert_eq!(db.create_human("Dono", "dono", 1).unwrap().provider, Provider::Other);
+    assert_eq!(Provider::parse("openai"), Some(Provider::Openai));
+    assert_eq!(Provider::parse("OpenAI"), None);
+    assert_eq!(serde_json::to_string(&Provider::Xai).unwrap(), "\"xai\"");
+    assert_eq!(Provider::Xai.label(), "xAI");
 }
