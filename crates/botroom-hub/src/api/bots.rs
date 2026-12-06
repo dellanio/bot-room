@@ -12,7 +12,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, patch, post, put};
 use axum::{Json, Router};
 use botroom_core::mention::is_valid_handle;
-use botroom_core::{CoreError, Id, Member, MemberKind, NewBot};
+use botroom_core::{CoreError, Id, Member, MemberKind, NewBot, Provider};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -75,12 +75,25 @@ async fn list(State(st): State<AppState>, _s: OwnerSession) -> ApiResult<Json<Ve
     Ok(Json(out))
 }
 
+/// Lê o fabricante enviado pelo painel. Ausente é aceito; valor fora da lista é recusado.
+fn parse_provider(raw: Option<&str>) -> ApiResult<Option<Provider>> {
+    match raw {
+        None => Ok(None),
+        Some(s) => Provider::parse(s).map(Some).ok_or_else(|| {
+            ApiError::new(422, "invalid_provider").with_message(
+                "Fabricante desconhecido. Use um destes: xai, anthropic, openai, google, dotz, muse, other.",
+            )
+        }),
+    }
+}
+
 #[derive(Deserialize)]
 struct CreateBody {
     name: String,
     handle: String,
     #[serde(default)]
     description: String,
+    provider: Option<String>,
     room_ids: Option<Vec<Id>>,
 }
 
@@ -90,6 +103,7 @@ async fn create(State(st): State<AppState>, _s: OwnerSession, Json(body): Json<C
             "O apelido precisa ter de 2 a 32 caracteres: letras minúsculas, números, _ ou -. \"todos\" e \"all\" são reservados.",
         ));
     }
+    let provider = parse_provider(body.provider.as_deref())?.unwrap_or_default();
     let now = now_ms();
     let room_ids = match body.room_ids {
         Some(ids) => ids,
@@ -98,7 +112,7 @@ async fn create(State(st): State<AppState>, _s: OwnerSession, Json(body): Json<C
     for id in &room_ids {
         st.db.get_room(*id)?.ok_or_else(|| ApiError::new(422, "unknown_room"))?;
     }
-    let nb = match st.db.create_bot(&body.name, &body.handle, &body.description, botroom_core::Provider::Other, now) {
+    let nb = match st.db.create_bot(&body.name, &body.handle, &body.description, provider, now) {
         Ok(nb) => nb,
         Err(CoreError::Conflict) => {
             return Err(ApiError::new(409, "handle_taken").with_message("Já existe alguém com esse apelido."))
@@ -120,6 +134,7 @@ struct UpdateBody {
     name: Option<String>,
     description: Option<String>,
     paused: Option<bool>,
+    provider: Option<String>,
 }
 
 async fn update(
@@ -129,7 +144,8 @@ async fn update(
     Json(body): Json<UpdateBody>,
 ) -> ApiResult<Json<Value>> {
     let before = bot_or_404(&st, id)?;
-    let m = st.db.update_member(id, body.name.as_deref(), body.description.as_deref(), body.paused, None)?;
+    let provider = parse_provider(body.provider.as_deref())?;
+    let m = st.db.update_member(id, body.name.as_deref(), body.description.as_deref(), body.paused, provider)?;
     let now = now_ms();
     if m.paused != before.paused {
         let kind = if m.paused { "bot_paused" } else { "bot_resumed" };

@@ -104,7 +104,10 @@ fn bot_message_json(st: &AppState, room: &Room, m: &Message, pending: &HashSet<I
     Ok(json!({
         "id": m.id,
         "room": room.slug,
-        "author": { "handle": author["handle"], "name": author["name"], "kind": author["kind"] },
+        "author": {
+            "handle": author["handle"], "name": author["name"], "kind": author["kind"],
+            "provider": author["provider"],
+        },
         "text": m.text,
         "for_you": pending.contains(&m.id),
         "reply_to": m.reply_to,
@@ -152,6 +155,7 @@ async fn members(
                 json!({
                     "handle": m.handle, "name": m.name, "kind": m.kind,
                     "description": m.description, "status": member_status(&st, m, now),
+                    "provider": m.provider,
                 })
             })
             .collect(),

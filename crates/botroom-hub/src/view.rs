@@ -43,6 +43,7 @@ pub fn member_json(state: &AppState, m: &Member, now: i64) -> Value {
         "last_seen_at": m.last_seen_at,
         "last_error": m.last_error,
         "avatar_url": avatar_url(m),
+        "provider": m.provider,
         "created_at": m.created_at,
         "status": member_status(state, m, now),
     })
@@ -52,8 +53,8 @@ pub fn member_json(state: &AppState, m: &Member, now: i64) -> Value {
 pub fn message_json(state: &AppState, m: &botroom_core::Message) -> crate::error::ApiResult<Value> {
     let author = state.db.get_member(m.author_id)?;
     let author = match &author {
-        Some(a) => json!({ "id": a.id, "handle": a.handle, "name": a.name, "kind": a.kind, "avatar_url": avatar_url(a) }),
-        None => json!({ "id": m.author_id, "handle": "desconhecido", "name": "Desconhecido", "kind": "bot", "avatar_url": null }),
+        Some(a) => json!({ "id": a.id, "handle": a.handle, "name": a.name, "kind": a.kind, "avatar_url": avatar_url(a), "provider": a.provider }),
+        None => json!({ "id": m.author_id, "handle": "desconhecido", "name": "Desconhecido", "kind": "bot", "avatar_url": null, "provider": "other" }),
     };
     Ok(json!({
         "id": m.id,

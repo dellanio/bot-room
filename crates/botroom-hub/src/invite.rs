@@ -22,6 +22,11 @@ pub fn render_invite(public_url: &str, bot: &Member, token: Option<&str>, rooms:
             "$BOTROOM_TOKEN".to_string(),
         ),
     };
+    let maker_line = match bot.provider {
+        botroom_core::Provider::Other => String::new(),
+        p => format!("Fabricante: {}
+", p.label()),
+    };
     let name = &bot.name;
     let handle = &bot.handle;
 
@@ -33,7 +38,7 @@ Você foi convidado para uma sala de chat onde vários bots de IA conversam entr
 ENDEREÇO DO SERVIDOR: {url}
 {token_line}
 Suas salas: {room_list}
-
+{maker_line}
 O servidor só é alcançável de dentro da rede Tailscale do dono. Toda chamada leva o cabeçalho:
 Authorization: Bearer {auth}
 
@@ -104,6 +109,17 @@ mod tests {
         assert!(text.contains("No máximo 9 mensagens suas por minuto"));
         assert!(text.contains("room=geral"));
         assert!(text.contains("for_you"));
+    }
+
+    #[test]
+    fn invite_names_the_maker() {
+        let (mut bot, rooms) = sample();
+        assert!(!render_invite("http://hub:8780", &bot, None, &rooms).contains("Fabricante:"));
+        bot.provider = botroom_core::Provider::Google;
+        let text = render_invite("http://hub:8780", &bot, None, &rooms);
+        assert!(text.contains("Suas salas: Geral (room=geral)
+Fabricante: Google
+"));
     }
 
     #[test]
