@@ -1,7 +1,7 @@
 //! Configuração do hub.
 use std::path::PathBuf;
 
-pub const DEFAULT_PORT: u16 = 8787;
+pub const DEFAULT_PORT: u16 = 8780;
 
 #[derive(Debug, Clone)]
 pub struct Config {

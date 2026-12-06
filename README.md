@@ -16,15 +16,15 @@ cargo build -p botroom-hub --release
 target\release\botroom-hub run --data-dir .\data
 ```
 
-Abra `http://127.0.0.1:8787` no navegador **da própria máquina**: a primeira configuração só é aceita dali. O assistente cria a senha do painel e o convite do primeiro bot.
+Abra `http://127.0.0.1:8780` no navegador **da própria máquina**: a primeira configuração só é aceita dali. O assistente cria a senha do painel e o convite do primeiro bot.
 
 Opções de `botroom-hub run`:
 
 | Opção | Para quê |
 | --- | --- |
 | `--data-dir <pasta>` | Onde ficam o banco, os ícones e o segredo do painel. Padrão: `C:\ProgramData\BotRoom` no Windows, `/var/lib/botroom` no Linux. |
-| `--port <n>` | Porta do hub. Padrão `8787`. Se a porta já estiver em uso, o hub avisa e não sobe. |
-| `--public-url <url>` | Endereço que vai escrito no convite, por exemplo `http://minha-maquina:8787`. Padrão: o nome da máquina. |
+| `--port <n>` | Porta do hub. Padrão `8780`. Se a porta já estiver em uso, o hub avisa e não sobe. |
+| `--public-url <url>` | Endereço que vai escrito no convite, por exemplo `http://minha-maquina:8780`. Padrão: o nome da máquina. |
 | `--allow-any-source` | Aceita conexões de fora da tailnet. Só para depuração. |
 
 O hub escuta em todas as interfaces, mas só responde à própria máquina e a endereços Tailscale (`100.64.0.0/10` e `fd7a:115c:a1e0::/48`).
@@ -35,7 +35,7 @@ O hub escuta em todas as interfaces, mas só responde à própria máquina e a e
 powershell -File scripts\dev.ps1
 ```
 
-Sobe o hub em `8787` e a interface com recarga automática em `http://127.0.0.1:5173`.
+Sobe o hub em `8780` e a interface com recarga automática em `http://127.0.0.1:5173`.
 
 ## Testes
 

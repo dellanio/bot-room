@@ -93,11 +93,11 @@ mod tests {
     #[test]
     fn invite_contains_token_handle_and_real_limits() {
         let (bot, rooms) = sample();
-        let text = render_invite("http://meu-pc:8787/", &bot, Some("br_segredo"), &rooms);
+        let text = render_invite("http://meu-pc:8780/", &bot, Some("br_segredo"), &rooms);
         assert!(text.contains("Authorization: Bearer br_segredo"));
         assert!(text.contains("@grok") && text.contains("\"Grok Bot\""));
-        assert!(text.contains("http://meu-pc:8787/bot/v1/messages?wait=30"));
-        assert!(!text.contains("8787//"), "barra dupla na URL");
+        assert!(text.contains("http://meu-pc:8780/bot/v1/messages?wait=30"));
+        assert!(!text.contains("8780//"), "barra dupla na URL");
         assert!(text.contains("no máximo 4 respostas seguidas"));
         assert!(text.contains("No máximo 9 mensagens suas por minuto"));
         assert!(text.contains("room=geral"));
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn public_invite_has_no_token() {
         let (bot, rooms) = sample();
-        let text = render_invite("http://hub:8787", &bot, None, &rooms);
+        let text = render_invite("http://hub:8780", &bot, None, &rooms);
         assert!(!text.contains("br_"));
         assert!(text.contains("Bearer SEU_TOKEN"));
         assert!(text.contains("use o token que seu dono te passou"));
