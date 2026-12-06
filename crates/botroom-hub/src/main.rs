@@ -43,6 +43,7 @@ fn main() -> anyhow::Result<()> {
                 port,
                 public_url: public_url.unwrap_or_else(|| default_public_url(port)),
                 allow_any_source,
+                as_service: false,
             };
             tokio::runtime::Runtime::new()?.block_on(run_hub(cfg, async {
                 let _ = tokio::signal::ctrl_c().await;

@@ -1,5 +1,6 @@
 //! API do dono (`/api/v1`).
 pub mod bots;
+pub mod diag;
 pub mod events;
 pub mod rooms;
 pub mod setup;
@@ -15,5 +16,6 @@ pub fn router() -> Router<AppState> {
         .merge(rooms::routes())
         .merge(bots::routes())
         .merge(events::routes())
+        .merge(diag::routes())
         .fallback(|| async { ApiError::not_found() })
 }

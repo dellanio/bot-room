@@ -5,6 +5,7 @@ pub mod auth;
 pub mod avatar;
 pub mod botapi;
 pub mod config;
+pub mod diag;
 pub mod error;
 pub mod hubfile;
 pub mod invite;

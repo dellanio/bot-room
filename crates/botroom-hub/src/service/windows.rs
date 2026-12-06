@@ -256,14 +256,24 @@ fn serve_as_service(data_dir: PathBuf, port: u16) -> anyhow::Result<()> {
             controls_accepted: accepts,
             exit_code: ServiceExitCode::Win32(exit),
             checkpoint: 0,
-            wait_hint: if state == ServiceState::StartPending { Duration::from_secs(10) } else { Duration::default() },
+            wait_hint: if state == ServiceState::StartPending { Duration::from_secs(30) } else { Duration::default() },
             process_id: None,
         });
     };
 
     report(ServiceState::StartPending, 0);
     let result = (|| -> anyhow::Result<()> {
-        let cfg = Config { data_dir, port, public_url: default_public_url(port), allow_any_source: false };
+        // No boot o serviço pode subir antes do Tailscale. Espera um pouco pelo
+        // nome da rede, para o convite não sair com o nome curto da máquina.
+        let waited = Instant::now();
+        loop {
+            let t = crate::diag::read_tailscale();
+            if !t.installed || t.dns_name.is_some() || waited.elapsed() > Duration::from_secs(20) {
+                break;
+            }
+            std::thread::sleep(Duration::from_secs(1));
+        }
+        let cfg = Config { data_dir, port, public_url: default_public_url(port), allow_any_source: false, as_service: true };
         let rt = tokio::runtime::Runtime::new()?;
         // Reporta "rodando" assim que o laço começa; se a porta estiver ocupada,
         // run_hub volta com erro e o serviço é reportado como parado com falha.

@@ -34,6 +34,7 @@ pub async fn spawn() -> TestHub {
         port: addr.port(),
         public_url: base.clone(),
         allow_any_source: false,
+        as_service: false,
     };
     let state = AppState::open(cfg).unwrap();
     let app = botroom_hub::build_app(state.clone());

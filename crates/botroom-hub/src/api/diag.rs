@@ -1,0 +1,46 @@
+//! `GET /api/v1/diag`: estado da rede e do servidor para o assistente.
+use crate::auth::session_from_headers;
+use crate::diag::{read_server, read_tailscale};
+use crate::error::{ApiError, ApiResult};
+use crate::net::is_loopback;
+use crate::now_ms;
+use crate::state::AppState;
+use axum::extract::{ConnectInfo, State};
+use axum::http::HeaderMap;
+use axum::routing::get;
+use axum::{Json, Router};
+use serde_json::{json, Value};
+use std::net::SocketAddr;
+use std::time::Duration;
+
+pub fn routes() -> Router<AppState> {
+    Router::new().route("/diag", get(diag))
+}
+
+async fn diag(
+    State(st): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Value>> {
+    let has_session = match session_from_headers(&headers) {
+        Some(token) => st.db.verify_session(&token, now_ms())?,
+        None => false,
+    };
+    // antes da primeira configuração ainda não existe dono: o assistente,
+    // aberto na própria máquina, precisa enxergar a rede para começar
+    let first_run = is_loopback(addr.ip()) && !st.db.is_setup_done()?;
+    if !has_session && !first_run {
+        return Err(ApiError::unauthorized());
+    }
+    let cfg = st.cfg.clone();
+    let work = tokio::task::spawn_blocking(move || {
+        let tailscale = read_tailscale();
+        let server = read_server(&cfg, &tailscale);
+        (tailscale, server)
+    });
+    let (tailscale, server) = tokio::time::timeout(Duration::from_secs(8), work)
+        .await
+        .map_err(|_| ApiError::new(504, "diag_timeout").with_message("A verificação demorou demais. Tente de novo."))?
+        .map_err(|_| ApiError::new(500, "internal"))?;
+    Ok(Json(json!({ "tailscale": tailscale, "server": server })))
+}
