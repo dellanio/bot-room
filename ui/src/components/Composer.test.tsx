@@ -31,4 +31,26 @@ describe("Composer", () => {
     await user.click(screen.getByRole("button", { name: "@todos" }));
     expect(screen.getByRole("textbox")).toHaveValue("@todos ");
   });
+
+  it("guarda o rascunho de cada sala ao trocar de aba", async () => {
+    const user = userEvent.setup();
+    const props = { members, maxChars: 8000, onSend: async () => undefined };
+    const { rerender } = render(<Composer {...props} roomId={1} />);
+    const box = screen.getByRole("textbox");
+    await user.type(box, "ideia para a geral");
+    rerender(<Composer {...props} roomId={2} />);
+    expect(box).toHaveValue("");
+    await user.type(box, "outra");
+    rerender(<Composer {...props} roomId={1} />);
+    expect(box).toHaveValue("ideia para a geral");
+  });
+
+  it("recebe uma menção pedida de fora, como o clique na árvore de bots", () => {
+    const props = { members, maxChars: 8000, onSend: async () => undefined, roomId: 1 };
+    const { rerender } = render(<Composer {...props} />);
+    rerender(<Composer {...props} mention={{ handle: "grok", n: 1 }} />);
+    expect(screen.getByRole("textbox")).toHaveValue("@grok ");
+    rerender(<Composer {...props} mention={{ handle: "muse", n: 2 }} />);
+    expect(screen.getByRole("textbox")).toHaveValue("@grok @muse ");
+  });
 });

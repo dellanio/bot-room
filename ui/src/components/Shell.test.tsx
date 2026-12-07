@@ -43,9 +43,9 @@ describe("casca", () => {
     const pressable = within(nav).getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
     expect(pressable.map((b) => b.getAttribute("aria-label"))).toEqual([
       t.shell.allBots,
-      t.shell.makerTip("xAI", 1),
+      t.shell.makerTip("Grok", 1),
       t.shell.makerTip("Anthropic", 0),
-      t.shell.makerTip("Outros", 1),
+      t.shell.makerTip("Genérico", 1),
     ]);
     expect(pressable.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false", "false"]);
     await user.click(pressable[2]);
@@ -126,9 +126,9 @@ describe("casca", () => {
     await user.click(screen.getByRole("button", { name: t.shell.showRooms }));
     const dialog = screen.getByRole("dialog", { name: t.room.rooms });
     expect(within(dialog).getByRole("navigation", { name: t.shell.makers })).toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: /Código/ }));
+    await user.click(within(dialog).getByRole("button", { name: /^Código/ }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("heading", { name: /Código/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Código/ })).toBeInTheDocument();
   });
 
   it("alargar a janela com gaveta aberta fecha a gaveta", async () => {

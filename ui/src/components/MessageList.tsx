@@ -141,7 +141,7 @@ export function MessageList({ messages, notices, handles, selfId, names = {}, ha
                         <strong className="msg-author">{m.author.name}</strong>
                         {maker && maker.id !== "other" ? (
                           <span className="msg-maker" style={{ ["--maker" as string]: maker.accent }}>
-                            {maker.name}
+                            {maker.maker}
                           </span>
                         ) : null}
                         <span className="msg-handle">@{m.author.handle}</span>

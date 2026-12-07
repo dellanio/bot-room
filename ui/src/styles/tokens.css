@@ -15,6 +15,8 @@
   --glass-highlight: rgba(255, 255, 255, 0.11);
   --solid: #0b0e17; /* diálogos e gavetas: vidro quase opaco */
   --solid-raised: #1a1c24;
+  --tabbar: #06080b; /* faixa das abas, mais funda que a conversa */
+  --surface: #0d1117; /* conversa e aba atual: a mesma cor, para a aba se fundir */
 
   --text: #f1f5f9;
   --text-2: #a3aec0;

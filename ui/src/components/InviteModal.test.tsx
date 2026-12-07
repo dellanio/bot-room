@@ -35,7 +35,7 @@ describe("InviteModal", () => {
     const user = userEvent.setup();
     show();
     expect(screen.getByText(t.invite.pending)).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: "xAI" }));
+    await user.click(screen.getByRole("radio", { name: "Grok" }));
     expect(screen.getByRole("textbox", { name: t.bots.name })).toHaveValue("Grok");
     await user.click(screen.getByRole("button", { name: t.bots.create }));
 
@@ -52,6 +52,7 @@ describe("InviteModal", () => {
     const user = userEvent.setup();
     show();
     await user.type(screen.getByRole("textbox", { name: t.bots.name }), "Meu Bot");
+    await user.click(screen.getByRole("tab", { name: t.bots.pickerOther }));
     await user.click(screen.getByRole("radio", { name: "Anthropic" }));
     expect(screen.getByRole("textbox", { name: t.bots.name })).toHaveValue("Meu Bot");
   });
@@ -61,12 +62,35 @@ describe("InviteModal", () => {
     const user = userEvent.setup();
     show();
     const name = screen.getByRole("textbox", { name: t.bots.name });
-    await user.click(screen.getByRole("radio", { name: "xAI" }));
+    await user.click(screen.getByRole("radio", { name: "Grok" }));
     expect(name).toHaveValue("Grok");
     await user.click(screen.getByRole("radio", { name: "Google" }));
     expect(name).toHaveValue("Gemini");
-    await user.click(screen.getByRole("radio", { name: "Outros" }));
+    await user.click(screen.getByRole("tab", { name: t.bots.pickerOther }));
+    await user.click(screen.getByRole("radio", { name: "Genérico" }));
     expect(name).toHaveValue("");
+  });
+
+  it("separa os principais dos outros e a busca procura nos dois, pelo bot ou pelo fabricante", async () => {
+    server();
+    const user = userEvent.setup();
+    show();
+    const names = () => screen.getAllByRole("radio").map((r) => r.parentElement?.textContent);
+    expect(screen.getByRole("tab", { name: t.bots.pickerMain })).toHaveAttribute("aria-selected", "true");
+    expect(names()).toEqual(["Grok", "Hermes", "Dotz", "Muse", "Google", "Claude Duet", "OpenBot", "agentes.chat"]);
+    await user.click(screen.getByRole("tab", { name: t.bots.pickerOther }));
+    expect(names()).toHaveLength(73);
+    expect(names()).toContain("Claude Cowork");
+    const search = screen.getByRole("searchbox", { name: t.bots.pickerSearch });
+    await user.type(search, "anthropic");
+    expect(names()).toEqual(["Claude Duet", "Anthropic", "Claude Cowork"]);
+    await user.clear(search);
+    await user.type(search, "zzz");
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.getByText(t.bots.pickerEmpty)).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: t.bots.pickerMain }));
+    expect(search).toHaveValue("");
+    expect(names()).toHaveLength(8);
   });
 
   it("depois de criado só fecha pelo botão de conclusão, e o formulário trava", async () => {

@@ -8,6 +8,7 @@ import { InviteModal } from "../components/InviteModal";
 import { MessageList } from "../components/MessageList";
 import { Rail } from "../components/Rail";
 import { RoomList } from "../components/RoomList";
+import { RoomTabs } from "../components/RoomTabs";
 import { TopBar } from "../components/TopBar";
 import { Icon } from "../components/ui";
 import { useApp } from "../context";
@@ -18,6 +19,17 @@ import { t } from "../strings";
 import type { Member, Provider, Room as RoomT } from "../types";
 
 const PAGE = 50;
+const TABS_KEY = "botroom.tabs";
+
+/** Abas guardadas da última visita; nada guardado quer dizer "abra todas as salas". */
+function storedTabs(): number[] | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TABS_KEY) ?? "null");
+    return Array.isArray(raw) ? raw.filter((x): x is number => typeof x === "number") : null;
+  } catch {
+    return null;
+  }
+}
 
 export function Room() {
   const { live, dispatch, me, onAuthLost } = useApp();
@@ -33,6 +45,8 @@ export function Room() {
   const [error, setError] = useState<string | null>(null);
   const layout = useLayout();
   const [inviting, setInviting] = useState(false);
+  const [tabs, setTabs] = useState<number[] | null>(storedTabs);
+  const [mention, setMention] = useState<{ handle: string; n: number } | null>(null);
 
   // mudou a arrumação da tela: nenhuma gaveta fica aberta por cima da nova
   useEffect(() => {
@@ -40,17 +54,22 @@ export function Room() {
     setInspectorOpen(false);
   }, [layout]);
 
-  // todos os bots cadastrados, para o trilho saber quais fabricantes existem
+  // todos os bots cadastrados: o trilho mostra os fabricantes e a árvore, quem está em cada
+  // sala. Recarrega a cada aviso do servidor e a cada 20 s ("online" depende do tempo).
   useEffect(() => {
     let alive = true;
-    api
-      .bots()
-      .then((list) => alive && setBots(list))
-      .catch(() => undefined);
+    const load = () =>
+      api
+        .bots()
+        .then((list) => alive && setBots(list))
+        .catch(() => undefined);
+    void load();
+    const id = window.setInterval(load, 20_000);
     return () => {
       alive = false;
+      window.clearInterval(id);
     };
-  }, [live.botsVersion]);
+  }, [live.botsVersion, live.membersVersion]);
 
   const fail = useCallback(
     (e: unknown) => {
@@ -71,6 +90,16 @@ export function Room() {
   }, [live.roomsVersion, fail]);
 
   const room = rooms.find((r) => r.id === roomId) ?? null;
+
+  // abas: só de salas que existem, e a sala aberta sempre tem a sua
+  const openTabs = useMemo(() => {
+    const known = (tabs ?? rooms.map((r) => r.id)).filter((id) => rooms.some((r) => r.id === id));
+    return roomId && rooms.some((r) => r.id === roomId) && !known.includes(roomId) ? [...known, roomId] : known;
+  }, [tabs, rooms, roomId]);
+  const saveTabs = (next: number[]) => {
+    localStorage.setItem(TABS_KEY, JSON.stringify(next));
+    setTabs(next);
+  };
 
   useEffect(() => {
     if (roomId) localStorage.setItem("botroom.room", String(roomId));
@@ -151,6 +180,7 @@ export function Room() {
     try {
       const r = await api.createRoom(name);
       setRooms((list) => [...list, r]);
+      saveTabs([...openTabs, r.id]);
       setRoomId(r.id);
     } catch (err) {
       fail(err);
@@ -159,8 +189,22 @@ export function Room() {
   };
 
   const pickRoom = (id: number) => {
+    if (!openTabs.includes(id)) saveTabs([...openTabs, id]);
     setRoomId(id);
     setRoomsOpen(false);
+  };
+
+  const closeTab = (id: number) => {
+    if (openTabs.length <= 1) return;
+    const at = openTabs.indexOf(id);
+    const next = openTabs.filter((x) => x !== id);
+    saveTabs(next);
+    if (id === roomId) setRoomId(next[Math.max(0, at - 1)]);
+  };
+
+  const mentionIn = (id: number, handle: string) => {
+    pickRoom(id);
+    setMention((m) => ({ handle, n: (m?.n ?? 0) + 1 }));
   };
 
   const invite = () => {
@@ -185,14 +229,7 @@ export function Room() {
           ) : null
         }
         end={
-          <button
-            type="button"
-            className="btn btn-icon"
-            onClick={toggleInspector}
-            aria-label={t.shell.toggleInspector}
-            title={t.shell.toggleInspector}
-            aria-pressed={layout === "wide" ? inspectorOn : undefined}
-          >
+          <button type="button" className="btn btn-icon" onClick={toggleInspector} aria-label={t.shell.toggleInspector} title={t.shell.toggleInspector} aria-pressed={layout === "wide" ? inspectorOn : undefined}>
             <Icon name="panel" size={17} />
           </button>
         }
@@ -206,6 +243,9 @@ export function Room() {
               roomId={roomId}
               onPick={pickRoom}
               onCreate={createRoom}
+              bots={bots}
+              highlight={maker}
+              onMention={mentionIn}
               header={narrow ? <Rail bots={bots} selected={maker} onSelect={setMaker} onInvite={invite} compact /> : null}
               footer={
                 narrow ? (
@@ -222,76 +262,71 @@ export function Room() {
             />
           </Drawer>
 
-          <section className="col col-chat glass-panel" aria-label={room?.name ?? t.nav.room}>
-            <header className="room-head">
-              <h1 className="room-title">
-                <span className="room-hash" aria-hidden="true">
-                  #
-                </span>
-                {room?.name ?? ""}
-              </h1>
-              {room ? (
-                <span className={`badge ${room.paused ? "badge-warn" : live.connected ? "badge-live" : "badge-off"}`}>
-                  <span className="badge-dot" aria-hidden="true" />
-                  {room.paused ? t.room.pausedBadge : live.connected ? t.conn.live : t.conn.reconnecting}
-                </span>
-              ) : null}
-              <div className="room-head-actions">
+          <section className="col col-chat" aria-label={room?.name ?? t.nav.room}>
+            <RoomTabs rooms={rooms} open={openTabs} roomId={roomId} bots={bots} onPick={pickRoom} onClose={closeTab} onCreate={createRoom} />
+            <div className="chat-surface">
+              <header className="room-head">
+                <h1 className="room-title">
+                  <span className="room-hash" aria-hidden="true">
+                    #
+                  </span>
+                  {room?.name ?? ""}
+                </h1>
                 {room ? (
-                  <span className="glass-pill chain-pill" title={t.room.chainTip}>
-                    <Icon name="shield" size={14} />
-                    <span className="hide-narrow">{t.room.chain(depth, room.settings.max_chain_depth)}</span>
-                    <span className="show-narrow" aria-hidden="true">
-                      {t.room.chainShort(depth, room.settings.max_chain_depth)}
-                    </span>
+                  <span className={`badge ${room.paused ? "badge-warn" : live.connected ? "badge-live" : "badge-off"}`}>
+                    <span className="badge-dot" aria-hidden="true" />
+                    {room.paused ? t.room.pausedBadge : live.connected ? t.conn.live : t.conn.reconnecting}
                   </span>
                 ) : null}
-                {room ? (
-                  <button type="button" className={`btn ${room.paused ? "btn-warn" : ""}`} onClick={toggleRoomPause} aria-pressed={room.paused}>
-                    <Icon name={room.paused ? "play" : "pause"} size={16} />
-                    <span className="hide-narrow">{room.paused ? t.room.resumeRoom : t.room.pauseRoom}</span>
+                <div className="room-head-actions">
+                  {room ? (
+                    <span className="glass-pill chain-pill" title={t.room.chainTip}>
+                      <Icon name="shield" size={14} />
+                      <span className="hide-narrow">{t.room.chain(depth, room.settings.max_chain_depth)}</span>
+                      <span className="show-narrow" aria-hidden="true">
+                        {t.room.chainShort(depth, room.settings.max_chain_depth)}
+                      </span>
+                    </span>
+                  ) : null}
+                  {room ? (
+                    <button type="button" className={`btn ${room.paused ? "btn-warn" : ""}`} onClick={toggleRoomPause} aria-pressed={room.paused}>
+                      <Icon name={room.paused ? "play" : "pause"} size={16} />
+                      <span className="hide-narrow">{room.paused ? t.room.resumeRoom : t.room.pauseRoom}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </header>
+              {room?.paused ? (
+                <p className="banner banner-warn" role="status">
+                  <Icon name="pause" size={15} /> {t.room.roomPaused}
+                </p>
+              ) : null}
+              {maker ? (
+                <p className="banner banner-info" role="status">
+                  {t.shell.highlighting(providerOf(maker).name)}
+                  <button type="button" className="btn btn-quiet banner-action" onClick={() => setMaker(null)}>
+                    {t.shell.showAll}
                   </button>
-                ) : null}
-              </div>
-            </header>
-            {room?.paused ? (
-              <p className="banner banner-warn" role="status">
-                <Icon name="pause" size={15} /> {t.room.roomPaused}
-              </p>
-            ) : null}
-            {maker ? (
-              <p className="banner banner-info" role="status">
-                {t.shell.highlighting(providerOf(maker).name)}
-                <button type="button" className="btn btn-quiet banner-action" onClick={() => setMaker(null)}>
-                  {t.shell.showAll}
-                </button>
-              </p>
-            ) : null}
-            {blocked ? (
-              <p className="banner banner-warn" role="status">
-                <Icon name="alert" size={15} /> {t.room.chainBlocked}
-              </p>
-            ) : null}
-            {error ? (
-              <p className="banner banner-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-            <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} highlight={maker} />
-            <Composer members={members} maxChars={room?.settings.max_message_chars ?? 8000} onSend={send} />
+                </p>
+              ) : null}
+              {blocked ? (
+                <p className="banner banner-warn" role="status">
+                  <Icon name="alert" size={15} /> {t.room.chainBlocked}
+                </p>
+              ) : null}
+              {error ? (
+                <p className="banner banner-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} highlight={maker} />
+              <Composer members={members} maxChars={room?.settings.max_message_chars ?? 8000} onSend={send} roomId={roomId} mention={mention} />
+            </div>
           </section>
 
           {layout === "wide" && !inspectorOn ? null : (
             <Drawer side="right" modal={layout !== "wide"} open={inspectorOpen} onClose={() => setInspectorOpen(false)} label={t.shell.inspector}>
-              <Inspector
-                room={room}
-                members={members}
-                highlight={maker}
-                onTogglePause={togglePause}
-                onRoomSaved={(r) => setRooms((list) => list.map((x) => (x.id === r.id ? r : x)))}
-                onInvite={invite}
-                onError={fail}
-              />
+              <Inspector room={room} members={members} highlight={maker} onTogglePause={togglePause} onRoomSaved={(r) => setRooms((list) => list.map((x) => (x.id === r.id ? r : x)))} onInvite={invite} onError={fail} />
             </Drawer>
           )}
         </div>

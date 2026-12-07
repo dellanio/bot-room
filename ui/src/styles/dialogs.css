@@ -53,3 +53,28 @@ fieldset.field > legend { font-weight: 550; font-size: 0.8125rem; color: var(--t
   .invite-pending { min-height: 0; padding: 1rem; grid-auto-flow: column; justify-items: start; text-align: left; }
   .invite-pending p { max-width: none; }
 }
+
+/* seletor do tipo de bot: abas Principais/Outros, busca e grade que rola */
+.maker-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.maker-tabs { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--glass-pill); border: 1px solid var(--glass-border); }
+.maker-tab {
+  font: 600 0.75rem var(--font); color: var(--text-2); background: none; border: 0; border-radius: 999px;
+  padding: 0.3rem 0.8rem; min-height: 1.875rem; cursor: pointer; touch-action: manipulation;
+  transition: background 140ms var(--ease), color 140ms var(--ease);
+}
+.maker-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.maker-search {
+  flex: 1; min-width: 9rem; display: flex; align-items: center; gap: 0.4rem; padding: 0 0.7rem; min-height: 2.125rem;
+  color: var(--text-3); background: rgba(0, 0, 0, 0.25); border: 1px solid var(--glass-border); border-radius: 999px;
+}
+.maker-search:focus-within { border-color: var(--accent); }
+.maker-search input, .maker-search input:focus-visible {
+  flex: 1; min-width: 0; width: auto; min-height: 0; padding: 0.3rem 0; font-size: 0.8125rem;
+  background: none; border: 0; outline: 0; box-shadow: none; border-radius: 0;
+}
+.maker-search input::-webkit-search-cancel-button { filter: invert(0.7); cursor: pointer; }
+.maker-grid { max-height: 14.25rem; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding: 2px; margin: -2px; }
+.maker-option > span { line-height: 1.4; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.maker-empty { grid-column: 1 / -1; padding: 1.25rem 0; text-align: center; font-size: 0.8125rem; color: var(--text-3); }
+.maker-picker:disabled .maker-tab, .maker-picker:disabled .maker-search { opacity: 0.55; cursor: not-allowed; }
+@media (hover: hover) and (pointer: fine) { .maker-tab:not([aria-selected="true"]):hover { color: var(--text); } }

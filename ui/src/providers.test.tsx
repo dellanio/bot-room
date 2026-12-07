@@ -3,12 +3,18 @@ import { Avatar } from "./components/ui";
 import { PROVIDERS, ProviderIcon, providerOf } from "./providers";
 
 describe("fabricantes", () => {
-  it("conhece os dezesseis fabricantes, com Outros por último", () => {
-    expect(PROVIDERS.map((p) => p.id)).toEqual([
-      "xai", "anthropic", "openai", "google", "meta", "microsoft", "mistral", "deepseek",
-      "perplexity", "alibaba", "moonshot", "cohere", "amazon", "dotz", "muse", "other",
-    ]);
-    expect(PROVIDERS[PROVIDERS.length - 1].name).toBe("Outros");
+  it("traz os oito principais na ordem do dono e o resto em Outros, com Genérico por último", () => {
+    expect(PROVIDERS.filter((p) => p.group === "main").map((p) => p.name)).toEqual(["Grok", "Hermes", "Dotz", "Muse", "Google", "Claude Duet", "OpenBot", "agentes.chat"]);
+    expect(PROVIDERS).toHaveLength(81);
+    expect(new Set(PROVIDERS.map((p) => p.id)).size).toBe(81);
+    expect(PROVIDERS[PROVIDERS.length - 1].id).toBe("other");
+  });
+
+  it("bot do catálogo sabe o fabricante e usa o logotipo recortado", () => {
+    expect(providerOf("claude-duet").maker).toBe("Anthropic");
+    expect(providerOf("xai").maker).toBe("xAI");
+    const { container } = render(<ProviderIcon provider="claude-duet" size={20} />);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("/bots/claude-duet.png");
   });
 
   it("cada fabricante tem desenho próprio", () => {
@@ -26,7 +32,7 @@ describe("fabricantes", () => {
     const { container, rerender } = render(<Avatar name="Grok Bot" handle="grok" url="/avatars/a.webp" provider="xai" />);
     expect(container.querySelector("img[data-avatar]")).not.toBeNull();
     rerender(<Avatar name="Grok Bot" handle="grok" url={null} provider="xai" />);
-    expect(container.querySelector('[data-provider="xai"] svg')).not.toBeNull();
+    expect(container.querySelector('img[data-maker-logo][data-provider="xai"]')?.getAttribute("src")).toBe("/bots/xai.png");
     rerender(<Avatar name="Le Chat" handle="lechat" url={null} provider="mistral" />);
     const maker = container.querySelector<HTMLElement>('[data-provider="mistral"]');
     expect(maker?.querySelector("svg")).not.toBeNull();

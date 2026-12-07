@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { applyMention, mentionQuery } from "../mentions";
 import { t } from "../strings";
 import type { Member, Provider } from "../types";
@@ -8,6 +8,10 @@ interface Props {
   members: Member[];
   maxChars: number;
   onSend: (text: string) => Promise<void>;
+  /** Sala aberta: cada sala guarda o próprio rascunho. */
+  roomId?: number | null;
+  /** Menção pedida de fora (a árvore de bots); `n` muda a cada pedido. */
+  mention?: { handle: string; n: number } | null;
 }
 
 interface Suggestion {
@@ -17,8 +21,11 @@ interface Suggestion {
   provider?: Provider;
 }
 
-export function Composer({ members, maxChars, onSend }: Props) {
-  const [text, setText] = useState("");
+export function Composer({ members, maxChars, onSend, roomId = null, mention = null }: Props) {
+  const room = roomId ?? 0;
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const text = drafts[room] ?? "";
+  const setText = (next: string) => setDrafts((d) => ({ ...d, [room]: next }));
   const [caret, setCaret] = useState(0);
   const [picked, setPicked] = useState(0);
   const [sending, setSending] = useState(false);
@@ -63,6 +70,21 @@ export function Composer({ members, maxChars, onSend }: Props) {
     area.current?.focus();
     requestAnimationFrame(() => area.current?.setSelectionRange(pos, pos));
   };
+
+  // menção vinda de fora: entra no rascunho da sala que estiver aberta
+  const asked = useRef(mention?.n);
+  useEffect(() => {
+    if (!mention || asked.current === mention.n) return;
+    asked.current = mention.n;
+    insertMention(mention.handle);
+  });
+
+  // ao trocar de sala o cursor vai para o fim do rascunho dela
+  useEffect(() => {
+    setCaret((drafts[room] ?? "").length);
+    setPicked(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [room]);
 
   const botMembers = members.filter((m) => m.kind === "bot");
 

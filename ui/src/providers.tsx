@@ -1,33 +1,24 @@
 import { useId, type ReactNode } from "react";
+import { CATALOG } from "./catalog";
 import type { Provider } from "./types";
 
 export interface ProviderInfo {
   id: Provider;
+  /** Nome do bot ou do fabricante, como aparece no seletor. */
   name: string;
-  /** Nome sugerido para um bot novo deste fabricante. */
+  /** Empresa por trás do bot; igual ao nome quando não há outra. */
+  maker: string;
+  /** Nome sugerido para um bot novo deste tipo. */
   defaultBot: string;
   accent: string;
+  /** Aba do seletor em que aparece. */
+  group: "main" | "other";
+  /** Tem logotipo recortado em /bots/<id>.png; sem ele, vale o desenho. */
+  logo: boolean;
 }
 
-/** Fabricantes na ordem em que aparecem no trilho e no seletor. */
-export const PROVIDERS: ProviderInfo[] = [
-  { id: "xai", name: "xAI", defaultBot: "Grok", accent: "#E2E8F0" },
-  { id: "anthropic", name: "Anthropic", defaultBot: "Claude", accent: "#D97757" },
-  { id: "openai", name: "OpenAI", defaultBot: "Codex", accent: "#10A37F" },
-  { id: "google", name: "Google", defaultBot: "Gemini", accent: "#4285F4" },
-  { id: "meta", name: "Meta", defaultBot: "Llama", accent: "#0A84FF" },
-  { id: "microsoft", name: "Microsoft", defaultBot: "Copilot", accent: "#00A4EF" },
-  { id: "mistral", name: "Mistral", defaultBot: "Le Chat", accent: "#FA520F" },
-  { id: "deepseek", name: "DeepSeek", defaultBot: "DeepSeek", accent: "#4D6BFE" },
-  { id: "perplexity", name: "Perplexity", defaultBot: "Perplexity", accent: "#20B8CD" },
-  { id: "alibaba", name: "Alibaba", defaultBot: "Qwen", accent: "#7C6BF2" },
-  { id: "moonshot", name: "Moonshot", defaultBot: "Kimi", accent: "#C7D2FE" },
-  { id: "cohere", name: "Cohere", defaultBot: "Command", accent: "#FF7759" },
-  { id: "amazon", name: "Amazon", defaultBot: "Nova", accent: "#FF9900" },
-  { id: "dotz", name: "Dotz", defaultBot: "Dotz", accent: "#1D8BFF" },
-  { id: "muse", name: "Muse", defaultBot: "Muse", accent: "#16C76E" },
-  { id: "other", name: "Outros", defaultBot: "", accent: "#94A3B8" },
-];
+/** Catálogo na ordem do seletor: os principais, depois o resto, "Outros" por último. */
+export const PROVIDERS: readonly ProviderInfo[] = CATALOG;
 
 const OTHER = PROVIDERS[PROVIDERS.length - 1];
 
@@ -45,11 +36,14 @@ function Svg({ size, box = 24, children }: { size: number; box?: number; childre
 }
 
 /**
- * Ícone do fabricante. Os seis primeiros vêm do protótipo do dono; os demais são desenhos
- * simplificados na mesma linguagem, não os logotipos oficiais.
+ * Ícone do tipo de bot. Quem tem logotipo usa o recorte da lista do dono; os demais usam
+ * desenhos: os do protótipo do dono e outros simplificados, que não são logotipos oficiais.
  */
 export function ProviderIcon({ provider, size = 24 }: { provider: Provider; size?: number }) {
   const grad = useId();
+  if (providerOf(provider).logo) {
+    return <img className="icon maker-logo" src={`/bots/${provider}.png`} width={size} height={size} alt="" aria-hidden="true" />;
+  }
   switch (provider) {
     case "xai":
       return (

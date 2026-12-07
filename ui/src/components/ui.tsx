@@ -121,6 +121,19 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M9 12l2.2 2.2L15.2 10" />
     </>
   ),
+  chevron: <path d="M9 6l6 6-6 6" />,
+  unfold: (
+    <>
+      <path d="M7 15l5 5 5-5" />
+      <path d="M7 9l5-5 5 5" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.5 4.5" />
+    </>
+  ),
   logout: (
     <>
       <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
@@ -149,7 +162,7 @@ export function Icon({ name, size = 18 }: { name: keyof typeof PATHS | string; s
   );
 }
 
-/** Ícone do membro: a imagem enviada; sem ela, o ícone do fabricante; sem fabricante, as iniciais. */
+/** Ícone do membro: a imagem enviada; sem ela, o logotipo ou o desenho do tipo de bot; sem tipo, as iniciais. */
 export function Avatar({
   name,
   handle,
@@ -166,6 +179,9 @@ export function Avatar({
   const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
   if (url) {
     return <img data-avatar className="avatar" src={url} alt="" style={style} width={size} height={size} />;
+  }
+  if (provider && providerOf(provider).logo) {
+    return <img data-maker-logo className="avatar avatar-logo" data-provider={provider} src={`/bots/${provider}.png`} alt="" style={style} width={size} height={size} />;
   }
   if (provider && provider !== "other") {
     return (

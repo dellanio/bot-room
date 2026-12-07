@@ -94,7 +94,65 @@ a.rail-action { border-style: solid; border-color: transparent; }
 .col { min-height: 0; display: flex; flex-direction: column; }
 .col-left { width: 16rem; flex: none; padding: 1rem; }
 .col-right { width: 20rem; flex: none; padding: 1rem; overflow-y: auto; overscroll-behavior: contain; }
-.col-chat { flex: 1; min-width: 0; overflow: hidden; }
+.col-chat {
+  flex: 1; min-width: 0; overflow: hidden; background: var(--tabbar);
+  border: 1px solid var(--glass-border); border-radius: var(--r-panel); box-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.75);
+}
+.chat-surface { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }
+
+/* ---------- abas das salas ---------- */
+.tabs { position: relative; flex: none; display: flex; align-items: flex-end; gap: 0.25rem; height: 2.75rem; padding: 0.375rem 0.5rem 0 0; }
+.tabs-strip { display: flex; align-items: flex-end; gap: 2px; min-width: 0; padding: 0 13px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs-strip::-webkit-scrollbar { display: none; }
+.tab {
+  position: relative; flex: none; display: flex; align-items: center; height: 2.375rem; min-width: 8.5rem; max-width: 16rem;
+  color: var(--text-2); font-size: 0.75rem; border: 1px solid transparent; border-bottom: 0; border-radius: 12px 12px 0 0;
+  transition: background 140ms var(--ease), color 140ms var(--ease);
+}
+.tab-main {
+  flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem 0 0.75rem;
+  font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: inherit; cursor: pointer; touch-action: manipulation;
+}
+.tab-dot { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--tab); box-shadow: 0 0 8px color-mix(in srgb, var(--tab) 55%, transparent); }
+.tab-name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tab-sub { color: var(--text-3); white-space: nowrap; }
+.tab-close {
+  flex: none; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; margin-right: 0.5rem; padding: 0;
+  color: var(--text-3); background: none; border: 0; border-radius: 6px; cursor: pointer; opacity: 0;
+  transition: opacity 140ms var(--ease), background 140ms var(--ease), color 140ms var(--ease);
+}
+.tab.is-current .tab-close, .tab-close:focus-visible { opacity: 0.75; }
+/* a aba atual tem a cor da conversa e se funde nela, com os cantos de baixo virados para fora */
+.tab.is-current { background: var(--surface); border-color: rgba(255, 255, 255, 0.09); z-index: 1; }
+.tab.is-current .tab-sub { color: var(--text-2); }
+.tab.is-current::before, .tab.is-current::after { content: ""; position: absolute; bottom: 0; width: 12px; height: 12px; pointer-events: none; }
+.tab.is-current::before { left: -13px; background: radial-gradient(circle at 0 0, transparent 11.5px, var(--surface) 12px); }
+.tab.is-current::after { right: -13px; background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--surface) 12px); }
+.tab-new { flex: none; margin-left: auto; align-self: center; }
+.tab-plus { width: 1.875rem; height: 1.875rem; min-height: 0; border-radius: 9px; }
+.tab-menu {
+  position: absolute; top: calc(100% + 2px); right: 0.5rem; z-index: 40; width: 15rem; display: grid; gap: 0.5rem; padding: 0.5rem;
+  background: var(--solid); border: 1px solid var(--glass-border-strong); border-radius: 14px; box-shadow: var(--shadow-modal);
+}
+.tab-menu-label { font-size: 0.625rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); padding: 0.2rem 0.4rem; }
+.tab-menu-item {
+  display: flex; align-items: center; width: 100%; min-height: 2.125rem; padding: 0.35rem 0.5rem;
+  font: inherit; font-size: 0.8125rem; color: var(--text); text-align: left; background: none; border: 0; border-radius: 9px; cursor: pointer;
+}
+.tab-menu-new { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.375rem; align-items: center; }
+.tab-menu-new .tab-menu-label { grid-column: 1 / -1; }
+.tab-menu-new input { min-height: 2.125rem; padding: 0.3rem 0.6rem; font-size: 0.8125rem; }
+.tab-menu-new .btn { min-height: 2.125rem; padding: 0 0.7rem; font-size: 0.8125rem; }
+@media (hover: hover) and (pointer: fine) {
+  .tab:not(.is-current):hover { background: rgba(255, 255, 255, 0.045); color: var(--text); }
+  .tab:hover .tab-close { opacity: 0.75; }
+  .tab-close:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .tab-menu-item:hover { background: rgba(255, 255, 255, 0.08); }
+}
+@media (pointer: coarse) {
+  .tab-close { opacity: 0.75; width: 1.75rem; height: 1.75rem; margin-right: 0.25rem; }
+  .tab-plus { width: 2.5rem; height: 2.5rem; }
+}
 
 /* ---------- lista de salas ---------- */
 .rooms { display: flex; flex-direction: column; gap: 0.75rem; min-height: 0; flex: 1; }
@@ -102,19 +160,57 @@ a.rail-action { border-style: solid; border-color: transparent; }
 .rooms-head h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); }
 .count-pill { padding: 0.1rem 0.55rem; font: 500 0.6875rem var(--mono); color: var(--text-2); white-space: nowrap; }
 .rooms-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.25rem; align-content: start; overflow-y: auto; overscroll-behavior: contain; min-height: 0; flex: 1; margin: 0 -0.25rem; padding: 0 0.25rem; }
-.room-link {
-  display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 2.5rem;
-  font: inherit; font-weight: 500; text-align: left; color: var(--text-2);
-  background: none; border: 1px solid transparent; border-radius: var(--r-card); padding: 0.5rem 0.65rem;
-  cursor: pointer; touch-action: manipulation;
+.rooms-head h2 { margin-right: auto; }
+.rooms-toggle { width: 1.625rem; height: 1.625rem; min-height: 0; border-radius: 8px; }
+.room-node { display: grid; grid-template-columns: minmax(0, 1fr); }
+.room-row {
+  display: flex; align-items: center; gap: 2px; padding-left: 0.3rem; color: var(--text-2);
+  border: 1px solid transparent; border-radius: var(--r-card);
   transition: background 140ms var(--ease), color 140ms var(--ease);
 }
-.room-link .icon { color: var(--text-3); }
-.room-link.is-current {
-  background: var(--glass-pill); color: var(--text); font-weight: 600;
+.room-row.is-current {
+  background: var(--glass-pill); color: var(--text);
   border-color: rgba(255, 255, 255, 0.11); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
-.room-link.is-current .icon { color: var(--accent-text); }
+.room-chevron {
+  flex: none; display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; padding: 0;
+  color: var(--text-3); background: none; border: 0; border-radius: 7px; cursor: pointer; touch-action: manipulation;
+}
+.room-chevron .icon { transition: rotate 220ms var(--ease); }
+.room-chevron[aria-expanded="true"] .icon { rotate: 90deg; }
+.room-link {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.4rem; min-height: 2.375rem;
+  font: inherit; font-weight: 600; font-size: 0.8125rem; text-align: left; color: inherit;
+  background: none; border: 0; border-radius: var(--r-card); padding: 0.4rem 0.55rem 0.4rem 0.2rem;
+  cursor: pointer; touch-action: manipulation;
+}
+.room-row .room-hash { margin: 0; color: var(--accent); font-weight: 600; }
+.room-count { flex: none; padding: 0.05rem 0.4rem; font: 500 0.625rem var(--mono); color: var(--text-2); background: rgba(255, 255, 255, 0.05); border-radius: 6px; }
+.room-row.is-current .room-count { background: var(--accent-soft); color: var(--accent-text); }
+/* árvore: tronco vertical e um ramo curvo até cada bot */
+.room-tree { list-style: none; margin: 2px 0 4px 1.05rem; padding: 0; }
+.tree-item { position: relative; padding-left: 1rem; margin: 2px 0; }
+.tree-item::before { content: ""; position: absolute; left: 0; top: -2px; bottom: -2px; width: 1.5px; background: rgba(148, 163, 184, 0.22); }
+.tree-item:last-child::before { bottom: 50%; }
+.tree-item::after {
+  content: ""; position: absolute; left: 0; top: 50%; width: 13px; height: 12px; translate: 0 -100%; pointer-events: none;
+  border-left: 1.5px solid rgba(148, 163, 184, 0.26); border-bottom: 1.5px solid rgba(148, 163, 184, 0.26); border-bottom-left-radius: 7px;
+}
+.tree-bot {
+  display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 1.875rem; padding: 0.3rem 0.5rem;
+  font: inherit; font-size: 0.75rem; font-weight: 500; text-align: left; color: #cbd5e1;
+  background: none; border: 1px solid transparent; border-radius: 10px; cursor: pointer; touch-action: manipulation;
+  transition: background 140ms var(--ease), color 140ms var(--ease), opacity 140ms var(--ease);
+}
+.tree-bot.is-dim { opacity: 0.38; }
+.tree-bot-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-at {
+  opacity: 0; padding: 0 0.3rem; font: 600 0.65rem var(--mono); color: var(--accent-text);
+  background: var(--accent-soft); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 5px;
+}
+.tree-bot:focus-visible .tree-at { opacity: 1; }
+.tree-bot .status { gap: 0; }
+.tree-empty { position: relative; padding: 0.3rem 0.5rem 0.3rem 1rem; font-size: 0.75rem; color: var(--text-3); }
 .room-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .room-paused { color: var(--warn); display: inline-flex; }
 .rooms-foot { display: grid; gap: 0.5rem; }
@@ -122,9 +218,16 @@ a.rail-action { border-style: solid; border-color: transparent; }
 .room-new { display: grid; gap: 0.5rem; }
 .btn-wide { width: 100%; border-radius: var(--r-card); min-height: 2.5rem; }
 @media (hover: hover) and (pointer: fine) {
-  .room-link:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+  .room-row:not(.is-current):hover { background: rgba(255, 255, 255, 0.045); color: var(--text); }
+  .room-chevron:hover { background: rgba(255, 255, 255, 0.09); color: var(--text); }
+  .tree-bot:hover { background: rgba(255, 255, 255, 0.055); border-color: rgba(255, 255, 255, 0.07); color: #fff; }
+  .tree-bot:hover .tree-at { opacity: 1; }
 }
-@media (pointer: coarse) { .room-link { min-height: 2.75rem; } }
+@media (pointer: coarse) {
+  .room-link { min-height: 2.75rem; }
+  .room-chevron { width: 2.25rem; height: 2.75rem; }
+  .tree-bot { min-height: 2.5rem; }
+}
 
 /* ---------- gavetas (telas menores) ---------- */
 dialog.drawer {
