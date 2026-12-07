@@ -215,11 +215,11 @@ export function Spinner() {
 }
 
 /** Linha de verificação do assistente: verde, vermelha ou em andamento. */
-export function Check({ state, title, children }: { state: "ok" | "fail" | "pending"; title: string; children?: ReactNode }) {
+export function Check({ state, title, children }: { state: "ok" | "fail" | "pending" | "off"; title: string; children?: ReactNode }) {
   return (
     <li className={`check check-${state}`}>
       <span className="check-mark" aria-hidden="true">
-        {state === "ok" ? <Icon name="check" size={14} /> : state === "fail" ? <Icon name="x" size={14} /> : <span className="spinner spinner-sm" />}
+        {state === "ok" ? <Icon name="check" size={14} /> : state === "fail" ? <Icon name="x" size={14} /> : state === "off" ? "–" : <span className="spinner spinner-sm" />}
       </span>
       <div>
         <strong>{title}</strong>

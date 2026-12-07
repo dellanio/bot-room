@@ -39,7 +39,8 @@ async fn diag(
         let tailscale = read_tailscale();
         // o dono pode ter acabado de ligar o Tailscale: o convite já sai com o nome novo
         state.set_tailnet_name(tailscale.dns_name.clone());
-        let server = read_server(&cfg, state.public_url(), &tailscale);
+        let extra = state.allowed_ranges().map(|r| r.len()).unwrap_or(0) + state.cli_ranges().len();
+        let server = read_server(&cfg, state.public_url(), &tailscale, extra);
         (tailscale, server)
     });
     let (tailscale, server) = tokio::time::timeout(Duration::from_secs(8), work)

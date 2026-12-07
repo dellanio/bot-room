@@ -1,4 +1,5 @@
-//! Filtro de origem: o hub só conversa com a própria máquina e com a tailnet.
+//! Filtro de origem: o hub só conversa com a própria máquina, com a tailnet e
+//! com as redes privadas que o dono autorizou (ver `nets`).
 
 use crate::error::ApiError;
 use crate::state::AppState;
@@ -32,17 +33,17 @@ pub fn is_allowed_source(ip: IpAddr) -> bool {
     }
 }
 
-/// Middleware global: recusa quem não vem da máquina nem da tailnet.
+/// Middleware global: recusa quem não vem da máquina, da tailnet nem de uma rede autorizada.
 pub async fn source_filter(
     State(state): State<AppState>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     req: Request,
     next: Next,
 ) -> Response {
-    if state.cfg.allow_any_source || is_allowed_source(addr.ip()) {
+    if state.source_allowed(addr.ip()) {
         next.run(req).await
     } else {
-        tracing::warn!(origem = %addr.ip(), "conexão recusada: origem fora da tailnet");
+        tracing::warn!(origem = %addr.ip(), "conexão recusada: origem fora das redes permitidas");
         ApiError::new(403, "forbidden_source")
             .with_message(crate::texts::forbidden_source(state.lang()))
             .into_response()

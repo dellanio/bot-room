@@ -2,6 +2,7 @@
 pub mod bots;
 pub mod diag;
 pub mod events;
+pub mod network;
 pub mod rooms;
 pub mod setup;
 pub mod ticket;
@@ -17,5 +18,6 @@ pub fn router() -> Router<AppState> {
         .merge(bots::routes())
         .merge(events::routes())
         .merge(diag::routes())
+        .merge(network::routes())
         .fallback(|| async { ApiError::not_found() })
 }

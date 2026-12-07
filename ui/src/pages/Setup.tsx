@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { InvitePanel } from "../components/InvitePanel";
 import { LanguageField } from "../components/LanguageField";
+import { NetworkEditor } from "../components/NetworkEditor";
 import { Check, Icon, StatusDot } from "../components/ui";
 import { isValidHandle, suggestHandle } from "../mentions";
 import { t, useLang } from "../strings";
-import type { Diag, InviteResult, Member } from "../types";
+import type { Diag, InviteResult, Member, NetworkInfo } from "../types";
 
 type Health = "pending" | "ok" | "fail";
 
@@ -110,6 +111,26 @@ function NetworkStep({ onDone }: { onDone: () => void }) {
   const allGreen = !failed && installed === "ok" && connected === "ok" && named === "ok";
   const blocked = (state: CheckState) => (ts && state === "pending" ? t.setup.network.waitingAbove : null);
 
+  // sem Tailscale pronto, o dono pode seguir por outra rede privada
+  const [other, setOther] = useState(false);
+  const [net, setNet] = useState<NetworkInfo | null>(null);
+  useEffect(() => {
+    let alive = true;
+    api
+      .network()
+      .then((n) => {
+        if (alive && n.ranges.length > 0) {
+          setNet(n);
+          setOther(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const otherReady = !failed && !!ts && net !== null && net.ranges.length + net.cli_ranges.length > 0 && (net.invite_url !== null || net.invite_url_fixed);
+
   return (
     <div className="stack">
       <LanguageField />
@@ -140,8 +161,23 @@ function NetworkStep({ onDone }: { onDone: () => void }) {
         </Check>
       </ul>
       {ts && ts.machines_total > 0 ? <p className="muted">{t.setup.network.machines(ts.machines_total, ts.machines_online)}</p> : null}
+      {ts && !allGreen ? (
+        other ? (
+          <section className="stack" aria-labelledby="other-net-title">
+            <h3 id="other-net-title">{t.net.other}</h3>
+            <p className="muted">{t.net.otherIntro}</p>
+            <NetworkEditor wizard onChange={setNet} />
+          </section>
+        ) : (
+          <div>
+            <button type="button" className="btn btn-quiet" onClick={() => setOther(true)}>
+              {t.net.other}
+            </button>
+          </div>
+        )
+      ) : null}
       <div className="actions">
-        <button type="button" className="btn btn-primary" disabled={!allGreen} onClick={onDone}>
+        <button type="button" className="btn btn-primary" disabled={!allGreen && !otherReady} onClick={onDone}>
           {t.setup.network.next}
         </button>
       </div>

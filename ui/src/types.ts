@@ -106,6 +106,33 @@ export interface ServerDiag {
   service: "running" | "foreground";
   reachable_via_tailnet: boolean | null;
   firewall_rule: boolean | null;
+  /** A regra das outras redes existe? Nulo fora do Windows ou sem outras redes. */
+  extra_firewall_rule: boolean | null;
+  /** Quantas faixas o dono liberou além do Tailscale. */
+  extra_networks: number;
+}
+
+export interface AllowedRange {
+  cidr: string;
+  label: string;
+}
+
+/** Redes permitidas e endereço do convite (`/api/v1/network`). */
+export interface NetworkInfo {
+  ranges: AllowedRange[];
+  /** Faixas dadas na linha de comando: valem nesta execução e não se editam aqui. */
+  cli_ranges: string[];
+  invite_url: string | null;
+  /** O servidor foi iniciado com --public-url: o endereço não muda pelo painel. */
+  invite_url_fixed: boolean;
+  public_url: string;
+  port: number;
+  /** Só a própria máquina do hub muda a lista. */
+  can_edit: boolean;
+  local_networks: { name: string; ip: string; cidr: string }[];
+  firewall: "managed" | "manual" | "none";
+  firewall_command: string | null;
+  firewall_error: string | null;
 }
 
 export interface Diag {

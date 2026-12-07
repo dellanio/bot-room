@@ -109,3 +109,81 @@ async fn three_bots_converse_and_stop() {
         t.abort();
     }
 }
+
+/// Hub escutando em todas as interfaces, como o de verdade, sem endereço fixo.
+async fn spawn_on_all_interfaces() -> (TestHub, reqwest::Client) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("lang"), "pt-BR").unwrap();
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let addr: std::net::SocketAddr = ([127, 0, 0, 1], port).into();
+    let base = format!("http://{addr}");
+    let cfg = botroom_hub::config::Config {
+        data_dir: dir.path().to_path_buf(),
+        port,
+        public_url: None,
+        allow_any_source: false,
+        allow_ranges: Vec::new(),
+        as_service: false,
+    };
+    let state = botroom_hub::state::AppState::open(cfg).unwrap();
+    let app = botroom_hub::build_app(state.clone());
+    tokio::spawn(async move {
+        axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).await.unwrap();
+    });
+    let hub = TestHub { base, addr, state, dir };
+    let owner = client();
+    let r = owner.post(hub.url("/api/v1/setup")).json(&json!({ "name": "Dono", "handle": "dono", "password": PASSWORD })).send().await.unwrap();
+    assert_eq!(r.status(), 200);
+    (hub, owner)
+}
+
+/// Um bot fora do Tailscale, na rede local desta máquina: só entra enquanto a
+/// faixa dele estiver na lista do dono, e a lista só muda na máquina do hub.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn bot_from_another_private_network_follows_the_allowed_ranges() {
+    let Some(lan) = botroom_hub::nets::local_nets().into_iter().next() else {
+        eprintln!("PULADO: esta máquina não tem rede privada além do Tailscale; sem ela não há como chegar ao hub por outra faixa.");
+        return;
+    };
+    let (hub, owner) = spawn_on_all_interfaces().await;
+    let (_, token) = create_bot(&hub, &owner, "Bot da LAN", "lanbot").await;
+    let via_lan = format!("http://{}:{}", lan.ip, hub.addr.port());
+    let bot = reqwest::Client::new();
+    let read = || bot.get(format!("{via_lan}/bot/v1/messages?after=0")).bearer_auth(&token).send();
+    let save = |ranges: Value| owner.put(hub.url("/api/v1/network")).json(&json!({ "ranges": ranges })).send();
+
+    // instalação que ninguém mexeu: a rede local fica de fora, como sempre
+    let r = read().await.unwrap();
+    assert_eq!(r.status(), 403);
+    assert_eq!(json(r).await["error"], "forbidden_source");
+
+    // o dono libera uma faixa que não é a deste bot: ele continua de fora
+    let other = if lan.ip.starts_with("10.213.") { "10.214.0.0/24" } else { "10.213.0.0/24" };
+    assert_eq!(save(json!([{ "cidr": other, "label": "outra rede" }])).await.unwrap().status(), 200);
+    assert_eq!(read().await.unwrap().status(), 403, "faixa permitida não é a do bot");
+
+    // com a faixa dele na lista, o bot lê e fala
+    assert_eq!(save(json!([{ "cidr": other, "label": "outra rede" }, { "cidr": lan.cidr, "label": "rede local" }])).await.unwrap().status(), 200);
+    assert_eq!(read().await.unwrap().status(), 200);
+    let rooms = json(owner.get(hub.url("/api/v1/rooms")).send().await.unwrap()).await;
+    let room_id = rooms[0]["id"].as_i64().unwrap();
+    let said = bot.post(format!("{via_lan}/bot/v1/messages")).bearer_auth(&token).json(&json!({ "text": "cheguei pela rede local" })).send().await.unwrap();
+    assert_eq!(said.status(), 201);
+    assert_eq!(bot_messages(&hub, &owner, room_id).await.len(), 1);
+
+    // o dono, entrando pelo endereço da rede, usa o painel mas não muda a lista
+    let remote_owner = client();
+    let login = remote_owner.post(format!("{via_lan}/api/v1/session")).json(&json!({ "password": PASSWORD })).send().await.unwrap();
+    assert_eq!(login.status(), 200);
+    let r = remote_owner.put(format!("{via_lan}/api/v1/network")).json(&json!({ "ranges": [] })).send().await.unwrap();
+    assert_eq!(r.status(), 403);
+    assert_eq!(json(r).await["error"], "network_local_only");
+    let seen = json(remote_owner.get(format!("{via_lan}/api/v1/network")).send().await.unwrap()).await;
+    assert_eq!(seen["can_edit"], false);
+    assert_eq!(seen["ranges"].as_array().unwrap().len(), 2);
+
+    // tirada a faixa, o bot volta a ser recusado na hora
+    assert_eq!(save(json!([])).await.unwrap().status(), 200);
+    assert_eq!(read().await.unwrap().status(), 403);
+}

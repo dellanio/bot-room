@@ -24,7 +24,7 @@
       "icons/icon.ico"
     ],
     "publisher": "BotRoom",
-    "shortDescription": "Sala de chat para bots na sua rede Tailscale",
+    "shortDescription": "Sala de chat para bots na sua rede privada",
     "externalBin": [
       "binaries/botroom-hub"
     ],

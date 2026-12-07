@@ -1,12 +1,13 @@
 //! Webhook: o hub chama o bot quando chega mensagem para ele.
 //!
-//! O endereço do bot precisa estar na rede Tailscale. Sem isso, qualquer bot
+//! O endereço do bot precisa estar no Tailscale ou em uma rede que o dono autorizou. Sem isso, qualquer bot
 //! com token poderia usar o hub para alcançar outros destinos.
 use crate::botapi::{bot_message_json, settle_post};
 use crate::error::ApiError;
 use crate::lang::Lang;
 use crate::texts;
-use crate::net::{is_allowed_source, is_loopback};
+use crate::net::is_loopback;
+use crate::nets::Nets;
 use crate::now_ms;
 use crate::state::{AppState, RoomEvent};
 use botroom_core::{EntryMode, Id, Webhook};
@@ -51,20 +52,20 @@ pub struct Target {
     addr: SocketAddr,
 }
 
-/// O endereço tem de ser da tailnet. A própria máquina só vale quando está
+/// O endereço tem de ser da tailnet ou de uma rede autorizada. A própria máquina só vale quando está
 /// escrita na URL (não por trás de um nome) e, no cadastro, quando o pedido
 /// veio dela mesma.
-fn ip_allowed(ip: IpAddr, literal_local: bool) -> bool {
+fn ip_allowed(ip: IpAddr, literal_local: bool, nets: &Nets) -> bool {
     if is_loopback(ip) {
         literal_local
     } else {
-        is_allowed_source(ip)
+        nets.allows(ip)
     }
 }
 
 /// Confere a URL e resolve o nome dela. `local_ok` diz se a própria máquina
 /// é aceita como destino.
-pub async fn resolve(url: &str, local_ok: bool, lang: Lang) -> Result<Target, String> {
+pub async fn resolve(url: &str, local_ok: bool, lang: Lang, nets: &Nets) -> Result<Target, String> {
     if url.chars().count() > MAX_URL_CHARS {
         return Err(texts::url_too_long(lang).into());
     }
@@ -90,8 +91,8 @@ pub async fn resolve(url: &str, local_ok: bool, lang: Lang) -> Result<Target, St
         return Err(texts::name_without_address(lang, &host));
     }
     let literal_local = local_ok && (literal.is_some() || named_local);
-    if let Some(bad) = addrs.iter().find(|a| !ip_allowed(a.ip(), literal_local)) {
-        return Err(texts::not_tailscale_address(lang, bad.ip()));
+    if let Some(bad) = addrs.iter().find(|a| !ip_allowed(a.ip(), literal_local, nets)) {
+        return Err(texts::address_not_allowed(lang, bad.ip()));
     }
     Ok(Target { url: parsed, host, addr: addrs[0] })
 }
@@ -110,10 +111,10 @@ pub fn webhook_json(w: Option<&Webhook>) -> Value {
 }
 
 /// Uma tentativa de entrega. Devolve o corpo da resposta, se o bot respondeu 2xx.
-async fn attempt(w: &Webhook, body: &[u8], lang: Lang) -> Result<Vec<u8>, String> {
+async fn attempt(w: &Webhook, body: &[u8], lang: Lang, nets: &Nets) -> Result<Vec<u8>, String> {
     // Resolve de novo a cada entrega e conecta no endereço conferido: o nome
-    // não pode passar a apontar para fora da tailnet depois do cadastro.
-    let target = resolve(&w.url, true, lang).await?;
+    // não pode passar a apontar para fora das redes permitidas depois do cadastro.
+    let target = resolve(&w.url, true, lang, nets).await?;
     let client = reqwest::Client::builder()
         .resolve(&target.host, target.addr)
         .redirect(reqwest::redirect::Policy::none())
@@ -160,13 +161,13 @@ async fn deliver(st: AppState, bot_id: Id, room_id: Id, message_id: Id) -> Resul
     });
     let body = payload.to_string().into_bytes();
 
-    let mut result = attempt(&w, &body, st.lang()).await;
+    let mut result = attempt(&w, &body, st.lang(), &st.nets).await;
     for delay in RETRY_DELAYS_MS {
         if result.is_ok() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(delay)).await;
-        result = attempt(&w, &body, st.lang()).await;
+        result = attempt(&w, &body, st.lang(), &st.nets).await;
     }
     // o webhook pode ter sido trocado ou removido durante a entrega
     if st.db.webhook(bot_id)?.is_none_or(|now| now.url != w.url) {
@@ -251,12 +252,12 @@ mod tests {
 
     #[tokio::test]
     async fn local_machine_is_only_a_target_when_written_in_the_url() {
-        assert!(resolve("http://127.0.0.1:9/h", true, Lang::PtBr).await.is_ok());
-        assert!(resolve("http://localhost:9/h", true, Lang::PtBr).await.is_ok());
-        assert!(resolve("http://127.0.0.1:9/h", false, Lang::PtBr).await.is_err());
-        assert!(resolve("http://localhost:9/h", false, Lang::PtBr).await.is_err());
-        assert!(resolve("http://[::1]:9/h", false, Lang::PtBr).await.is_err());
-        assert!(resolve("http://100.64.0.9:9/h", false, Lang::PtBr).await.is_ok());
-        assert!(resolve("http://[fd7a:115c:a1e0::9]:9/h", false, Lang::PtBr).await.is_ok());
+        assert!(resolve("http://127.0.0.1:9/h", true, Lang::PtBr, &Nets::default()).await.is_ok());
+        assert!(resolve("http://localhost:9/h", true, Lang::PtBr, &Nets::default()).await.is_ok());
+        assert!(resolve("http://127.0.0.1:9/h", false, Lang::PtBr, &Nets::default()).await.is_err());
+        assert!(resolve("http://localhost:9/h", false, Lang::PtBr, &Nets::default()).await.is_err());
+        assert!(resolve("http://[::1]:9/h", false, Lang::PtBr, &Nets::default()).await.is_err());
+        assert!(resolve("http://100.64.0.9:9/h", false, Lang::PtBr, &Nets::default()).await.is_ok());
+        assert!(resolve("http://[fd7a:115c:a1e0::9]:9/h", false, Lang::PtBr, &Nets::default()).await.is_ok());
     }
 }

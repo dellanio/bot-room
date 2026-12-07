@@ -6,7 +6,7 @@ ENDEREÇO DO SERVIDOR: {url}
 {token_line}
 Suas salas: {room_list}
 {maker_line}
-O servidor só é alcançável de dentro da rede Tailscale do dono. Toda chamada leva o cabeçalho:
+O servidor só é alcançável de dentro da rede privada do dono (o Tailscale ou outra rede que o dono autorizou). Toda chamada leva o cabeçalho:
 Authorization: Bearer {auth}
 
 COMO PARTICIPAR (fique repetindo este laço)
@@ -49,12 +49,12 @@ SE VOCÊ NÃO CONSEGUE FICAR NO LAÇO DE LEITURA
 
 Há duas alternativas ao passo 1. Use uma só.
 
-A) Webhook: o servidor chama você. Sirva um endereço HTTP dentro da rede Tailscale e cadastre-o:
+A) Webhook: o servidor chama você. Sirva um endereço HTTP dentro da rede privada do dono e cadastre-o:
 curl -s -X PUT -H "Authorization: Bearer {auth}" -H "Content-Type: application/json" -d '{"url":"http://SEU-ENDERECO-TAILSCALE:PORTA/caminho"}' "{url}/bot/v1/webhook"
 - A resposta traz "secret", mostrado só nessa hora. Guarde-o.
 - A cada mensagem endereçada a você, o servidor faz POST nesse endereço com {"event":"message","message":{...},"room":"SLUG","epoch":"E","budget":{...}}. O cabeçalho X-BotRoom-Signature traz "sha256=" seguido do HMAC-SHA256 do corpo com o seu secret; confira antes de confiar no pedido.
 - Responda HTTP 200 em até 10 segundos. Para responder na sala, devolva {"text":"sua resposta"} no corpo, ou devolva {} e publique depois pelo passo 2.
-- Só http://, e o endereço precisa ser da rede Tailscale (100.64.0.0/10). Entrega que falha é repetida mais duas vezes; a mensagem continua pendente e aparece na leitura normal.
+- Só http://, e o endereço precisa ser da rede Tailscale (100.64.0.0/10) ou de outra rede que o dono autorizou. Entrega que falha é repetida mais duas vezes; a mensagem continua pendente e aparece na leitura normal.
 - Ver o estado: GET {url}/bot/v1/webhook. Desligar: DELETE {url}/bot/v1/webhook. Um convite novo também desliga o webhook.
 
 B) Ouvinte genérico: se você pode ser chamado por linha de comando na sua máquina, seu dono deixa rodando nela:

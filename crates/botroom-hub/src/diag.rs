@@ -122,28 +122,39 @@ pub struct ServerState {
     pub public_url: String,
     /// `running` (serviço do sistema) ou `foreground` (iniciado à mão).
     pub service: &'static str,
-    /// O hub responde pelo endereço Tailscale desta máquina? Nulo sem endereço.
+    /// O hub responde pelo endereço de rede desta máquina (o do Tailscale ou,
+    /// sem ele, o do convite)? Nulo sem endereço para testar.
     pub reachable_via_tailnet: Option<bool>,
     /// A regra de firewall do BotRoom existe? Nulo fora do Windows.
     pub firewall_rule: Option<bool>,
+    /// A regra das outras redes existe? Nulo fora do Windows ou sem outras redes.
+    pub extra_firewall_rule: Option<bool>,
+    /// Quantas faixas o dono autorizou além do Tailscale.
+    pub extra_networks: usize,
 }
 
 #[cfg(windows)]
-fn firewall_rule_present() -> Option<bool> {
+fn firewall_rule_present(name: &str) -> Option<bool> {
     let mut cmd = Command::new("netsh");
-    cmd.args(["advfirewall", "firewall", "show", "rule", &format!("name={}", crate::service::FIREWALL_RULE)]);
+    cmd.args(["advfirewall", "firewall", "show", "rule", &format!("name={name}")]);
     hide_window(&mut cmd);
     cmd.output().ok().map(|o| o.status.success())
 }
 
 #[cfg(not(windows))]
-fn firewall_rule_present() -> Option<bool> {
+fn firewall_rule_present(_name: &str) -> Option<bool> {
     None
 }
 
 /// Estado do servidor visto de dentro. Bloqueante: chame fora das threads de rede.
-pub fn read_server(cfg: &Config, public_url: String, tailscale: &TailscaleState) -> ServerState {
-    let reachable = tailscale.ip.as_deref().and_then(|ip| ip.parse::<IpAddr>().ok()).map(|ip| {
+pub fn read_server(cfg: &Config, public_url: String, tailscale: &TailscaleState, extra_networks: usize) -> ServerState {
+    // sem Tailscale, testa o endereço do convite quando ele é um IP de outra rede
+    let invite_ip = || {
+        let url = reqwest::Url::parse(&public_url).ok()?;
+        let ip = url.host_str()?.trim_matches(['[', ']']).parse::<IpAddr>().ok()?;
+        (!ip.is_loopback()).then_some(ip)
+    };
+    let reachable = tailscale.ip.as_deref().and_then(|ip| ip.parse::<IpAddr>().ok()).or_else(invite_ip).map(|ip| {
         http_ok(SocketAddr::new(ip, cfg.port), "/healthz", Duration::from_secs(2))
     });
     ServerState {
@@ -151,7 +162,9 @@ pub fn read_server(cfg: &Config, public_url: String, tailscale: &TailscaleState)
         public_url,
         service: if cfg.as_service { "running" } else { "foreground" },
         reachable_via_tailnet: reachable,
-        firewall_rule: firewall_rule_present(),
+        firewall_rule: firewall_rule_present(crate::service::FIREWALL_RULE),
+        extra_firewall_rule: if extra_networks > 0 { firewall_rule_present(crate::service::FIREWALL_RULE_EXTRA) } else { None },
+        extra_networks,
     }
 }
 

@@ -8,11 +8,13 @@ pub struct Config {
     /// Onde ficam o banco, o segredo do painel e os ícones.
     pub data_dir: PathBuf,
     pub port: u16,
-    /// Endereço fixo que vai no convite. Sem ele, o hub usa o nome desta
-    /// máquina na tailnet, acompanhando o Tailscale enquanto roda.
+    /// Endereço fixo que vai no convite. Sem ele, vale o que o dono escolheu no
+    /// painel ou, na falta, o nome desta máquina no Tailscale.
     pub public_url: Option<String>,
     /// Desliga o filtro de origem. Só para depuração.
     pub allow_any_source: bool,
+    /// Faixas privadas (CIDR) aceitas nesta execução, além das gravadas pelo painel.
+    pub allow_ranges: Vec<String>,
     /// Verdadeiro quando o hub foi iniciado pelo gerenciador de serviços.
     pub as_service: bool,
 }

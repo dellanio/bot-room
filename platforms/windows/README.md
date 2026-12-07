@@ -53,6 +53,7 @@ Guarde uma cópia dessa chave num lugar seguro. Sem ela não dá para publicar a
 | Dados (banco, ícones, `panel.secret`, `hub.json`, `lang`, `logs\hub.log`) | `C:\ProgramData\BotRoom` |
 | Serviço | `BotRoom`, conta LocalSystem, início automático |
 | Firewall | regra de entrada `BotRoom (Tailscale)`, TCP na porta do hub, só para `100.64.0.0/10` e `fd7a:115c:a1e0::/48` |
+| Firewall, outras redes | regra de entrada `BotRoom (outras redes)`, criada só se você liberar faixas privadas em **Servidor → Redes permitidas**, e limitada a elas. O serviço cria, atualiza e apaga essa regra sozinho. |
 | Atalhos | menu Iniciar e, se marcado, área de trabalho |
 
 A primeira tela do instalador é a escolha do idioma: inglês (já marcado), português do Brasil, espanhol ou chinês simplificado. A escolha vale para o instalador, o painel, o menu do ícone ao lado do relógio e o convite entregue aos bots, e fica no arquivo `lang` da pasta de dados. Quem já tinha o BotRoom instalado continua em português. Para trocar depois, use o campo **Idioma** no começo do assistente ou na aba **Servidor**.
@@ -63,7 +64,7 @@ Instalar de novo por cima mantém salas, mensagens, senha e bots.
 
 ## Desinstalar
 
-Use **Aplicativos instalados** no Windows. O desinstalador pergunta se deve apagar também as salas, mensagens e configurações. Respondendo **Não**, a pasta `C:\ProgramData\BotRoom` fica e uma reinstalação traz tudo de volta. O serviço e a regra de firewall são sempre removidos.
+Use **Aplicativos instalados** no Windows. O desinstalador pergunta se deve apagar também as salas, mensagens e configurações. Respondendo **Não**, a pasta `C:\ProgramData\BotRoom` fica e uma reinstalação traz tudo de volta. O serviço e as regras de firewall (`BotRoom (Tailscale)` e `BotRoom (outras redes)`) são sempre removidos.
 
 ## Controlar o serviço à mão
 
@@ -83,6 +84,6 @@ Num terminal aberto como administrador, dentro de `C:\Program Files\BotRoom`:
 | --- | --- |
 | O painel mostra "O servidor do BotRoom não está respondendo" | Abra **Serviços**, encontre **BotRoom** e inicie. Se ele para em seguida, veja `C:\ProgramData\BotRoom\logs\hub.log`. |
 | O instalador avisa que o serviço não iniciou | Em geral outro programa usa a porta `8780`. Reinstale o serviço em outra porta com `botroom-hub service install --port <n>`. |
-| O assistente fica vermelho em "Rede" | O Tailscale não está instalado, está desligado ou sem conta. A própria tela diz qual é o caso e o que fazer; ela se atualiza sozinha. |
-| Um bot em outra máquina não alcança o hub | No passo "Servidor" do assistente, confira "Porta liberada para o Tailscale" e "Alcançável pelo endereço da rede". |
+| O assistente fica vermelho em "Rede" | O Tailscale não está instalado, está desligado ou sem conta. A própria tela diz qual é o caso e o que fazer; ela se atualiza sozinha. Para seguir sem o Tailscale, use **Usar outra rede privada** na mesma tela. |
+| Um bot em outra máquina não alcança o hub | No passo "Servidor" do assistente, confira "Porta liberada para o Tailscale" e "Alcançável pelo endereço da rede". Se o bot está fora do Tailscale, confira na aba **Servidor** se a faixa dele está em **Redes permitidas**, se o endereço do convite é o desta máquina naquela rede e se "Porta liberada para as outras redes" está verde. |
 | O painel pede senha em vez de entrar direto | A conta do Windows em uso não é a que instalou. Use a senha do painel. |

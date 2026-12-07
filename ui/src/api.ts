@@ -1,4 +1,4 @@
-import type { AuditEvent, Diag, InviteResult, Member, Message, Provider, Room, RoomSettings } from "./types";
+import type { AllowedRange, AuditEvent, Diag, InviteResult, Member, Message, NetworkInfo, Provider, Room, RoomSettings } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -42,6 +42,10 @@ export const api = {
   setupStatus: () => call<{ needs_setup: boolean; public_url: string; lang?: string; langs?: string[] }>("GET", "/api/v1/setup"),
   setLang: (lang: string) => call<{ lang: string }>("PUT", "/api/v1/lang", { lang }),
   diag: () => call<Diag>("GET", "/api/v1/diag"),
+  network: () => call<NetworkInfo>("GET", "/api/v1/network"),
+  /** `inviteUrl` ausente não mexe no endereço; vazio volta ao automático. */
+  saveNetwork: (ranges: AllowedRange[], inviteUrl?: string) =>
+    call<NetworkInfo>("PUT", "/api/v1/network", inviteUrl === undefined ? { ranges } : { ranges, invite_url: inviteUrl }),
   setup: (name: string, handle: string, password: string) =>
     call<Member>("POST", "/api/v1/setup", { name, handle, password }),
   login: (password: string) => call<{ ok: boolean }>("POST", "/api/v1/session", { password }),

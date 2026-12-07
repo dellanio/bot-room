@@ -94,3 +94,26 @@ fn acl_falls_back_when_the_installing_user_is_unknown() {
     let none = InstallPlan { grant_user: None, ..plan() };
     assert_eq!(none.secret_acl_attempts(&secret).len(), 1);
 }
+
+#[test]
+fn other_networks_get_a_rule_of_their_own() {
+    use botroom_hub::service::{firewall_extra_add_args, firewall_extra_command, firewall_extra_delete_args, FIREWALL_RULE_EXTRA};
+    assert_eq!(FIREWALL_RULE_EXTRA, "BotRoom (outras redes)");
+    let ranges = ["192.168.1.0/24".to_string(), "10.8.0.0/16".to_string()];
+    let a = firewall_extra_add_args(8780, &ranges);
+    assert_eq!(&a[..4], ["advfirewall", "firewall", "add", "rule"]);
+    for want in ["name=BotRoom (outras redes)", "dir=in", "action=allow", "protocol=TCP", "localport=8780", "remoteip=192.168.1.0/24,10.8.0.0/16"] {
+        assert!(a.iter().any(|x| x == want), "faltou {want}: {a:?}");
+    }
+    assert_eq!(firewall_extra_delete_args(), ["advfirewall", "firewall", "delete", "rule", "name=BotRoom (outras redes)"]);
+    // a regra do Tailscale não muda por causa das outras redes
+    assert!(plan().firewall_add_args().iter().any(|x| x == "remoteip=100.64.0.0/10,fd7a:115c:a1e0::/48"));
+
+    // o que o dono cola no terminal quando o hub não roda como serviço
+    let cmd = firewall_extra_command(8780, &ranges);
+    assert_eq!(
+        cmd,
+        "netsh advfirewall firewall delete rule \"name=BotRoom (outras redes)\" & netsh advfirewall firewall add rule \"name=BotRoom (outras redes)\" dir=in action=allow protocol=TCP localport=8780 remoteip=192.168.1.0/24,10.8.0.0/16"
+    );
+    assert_eq!(firewall_extra_command(8780, &[]), "netsh advfirewall firewall delete rule \"name=BotRoom (outras redes)\"");
+}
