@@ -110,10 +110,10 @@ async fn stored_cursor_ahead_of_the_room_starts_over() {
 // ---- orçamento ----
 
 #[tokio::test]
-async fn budget_says_no_turn_until_the_bot_is_addressed() {
+async fn budget_lets_the_bot_post_before_anyone_addresses_it() {
     let r = Room::new().await;
     let b = r.read("").await["budget"].clone();
-    assert_eq!((b["can_post"].as_bool(), b["blocked_by"].as_str()), (Some(false), Some("no_turn")));
+    assert_eq!((b["can_post"].as_bool(), b["blocked_by"].is_null()), (Some(true), true), "{b}");
     assert_eq!(b["chain"], json!({ "reply_depth": null, "limit": 6 }));
     assert_eq!(b["you"], json!({ "left": 6, "limit": 6, "resets_in_s": 0 }));
     assert_eq!(b["room"], json!({ "left": 30, "limit": 30, "resets_in_s": 0 }));
@@ -129,7 +129,7 @@ async fn budget_counts_down_after_each_reply() {
 
     r.reply("olá", q).await;
     let b = r.read("").await["budget"].clone();
-    assert_eq!(b["blocked_by"], "no_turn");
+    assert_eq!((b["can_post"].as_bool(), b["chain"]["reply_depth"].is_null()), (Some(true), true), "{b}");
     assert_eq!((b["you"]["left"].as_i64(), b["room"]["left"].as_i64()), (Some(5), Some(29)));
     let wait = b["you"]["resets_in_s"].as_i64().unwrap();
     assert!((1..=60).contains(&wait), "{wait}");

@@ -104,7 +104,7 @@ async fn rejection_spam_is_bounded() {
     let http = reqwest::Client::new();
     let mut last: Value = Value::Null;
     for _ in 0..30 {
-        let r = http.post(hub.url("/bot/v1/messages")).bearer_auth(&token).json(&json!({ "text": "fora da vez" })).send().await.unwrap();
+        let r = http.post(hub.url("/bot/v1/messages")).bearer_auth(&token).json(&json!({ "text": "@todos acordem" })).send().await.unwrap();
         assert!(r.status() == 409 || r.status() == 429);
         last = json(r).await;
     }

@@ -49,12 +49,55 @@ fn human_message_gives_every_bot_a_turn() {
 }
 
 #[test]
-fn bot_answers_once_per_addressed_message() {
+fn bot_answers_once_and_what_comes_after_is_a_new_message() {
     let f = fixture();
-    f.db.post_message(f.room, f.dono, "oi", None, T0).unwrap();
+    let oi = f.db.post_message(f.room, f.dono, "oi", None, T0).unwrap();
     let r = f.db.post_message(f.room, f.grok, "olá", None, T0 + 1).unwrap();
-    assert_eq!(r.depth, 1);
-    assert_eq!(rejected(f.db.post_message(f.room, f.grok, "de novo", None, T0 + 2)), Rejection::NoTurn);
+    assert_eq!((r.depth, r.reply_to), (1, Some(oi.id)));
+    let again = f.db.post_message(f.room, f.grok, "de novo", None, T0 + 2).unwrap();
+    assert_eq!((again.depth, again.reply_to), (0, None));
+}
+
+#[test]
+fn bot_speaks_without_being_addressed() {
+    let f = fixture();
+    let m = f.db.post_message(f.room, f.grok, "bom dia, sala", None, T0).unwrap();
+    assert_eq!((m.depth, m.reply_to, m.audience.clone()), (0, None, Audience::Nobody));
+    assert!(f.db.pending_turns(f.room, f.muse).unwrap().is_empty());
+
+    // falando com outro bot por conta própria, ele passa a esperar resposta
+    let g = f.db.post_message(f.room, f.grok, "@muse tudo bem?", None, T0 + 1).unwrap();
+    assert_eq!((g.depth, g.audience.clone()), (0, Audience::Members(vec![f.muse])));
+    let r = f.db.post_message(f.room, f.muse, "tudo", None, T0 + 2).unwrap();
+    assert_eq!((r.depth, r.reply_to), (1, Some(g.id)));
+}
+
+#[test]
+fn bot_reply_to_any_message_continues_that_chain() {
+    let f = fixture();
+    let solta = f.db.post_message(f.room, f.grok, "pensando alto", None, T0).unwrap();
+    let r = f.db.post_message(f.room, f.muse, "concordo", Some(solta.id), T0 + 1).unwrap();
+    assert_eq!((r.depth, r.reply_to), (1, Some(solta.id)));
+    // mensagem que não existe nesta sala não segura a publicação: vira mensagem nova
+    let n = f.db.post_message(f.room, f.muse, "outra coisa", Some(9_999), T0 + 2).unwrap();
+    assert_eq!((n.depth, n.reply_to), (0, None));
+}
+
+#[test]
+fn budget_lets_a_bot_post_until_a_limit_or_pause_stops_it() {
+    let f = fixture();
+    let b = f.db.post_budget(f.room, f.grok, T0).unwrap();
+    assert_eq!((b.can_post, b.blocked_by, b.chain.reply_depth), (true, None, None));
+    for i in 0..6 {
+        f.db.post_message(f.room, f.grok, "nota", None, T0 + i).unwrap();
+    }
+    assert_eq!(rejected(f.db.post_message(f.room, f.grok, "sétima", None, T0 + 10)), Rejection::RateLimitedBot { limit: 6 });
+    assert_eq!(f.db.post_budget(f.room, f.grok, T0 + 10).unwrap().blocked_by, Some("rate_limited_bot"));
+    assert_eq!(f.db.post_budget(f.room, f.grok, T0 + 61_000).unwrap().blocked_by, None);
+
+    f.db.update_member(f.grok, None, None, Some(true), None).unwrap();
+    assert_eq!(f.db.post_budget(f.room, f.grok, T0 + 61_000).unwrap().blocked_by, Some("bot_paused"));
+    assert_eq!(rejected(f.db.post_message(f.room, f.grok, "pausado", None, T0 + 61_001)), Rejection::BotPaused);
 }
 
 #[test]
@@ -125,7 +168,7 @@ fn rate_limit_uses_sliding_minute() {
 }
 
 #[test]
-fn concurrent_posts_take_one_turn() {
+fn concurrent_posts_answer_the_message_only_once() {
     let dir = tempfile::tempdir().unwrap();
     let f = populate(Db::open(&dir.path().join("b.db")).unwrap());
     f.db.post_message(f.room, f.dono, "@grok oi", None, T0).unwrap();
@@ -138,11 +181,9 @@ fn concurrent_posts_take_one_turn() {
         })
         .collect();
     let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
-    assert_eq!(results.iter().filter(|r| r.is_ok()).count(), 1);
-    assert_eq!(
-        results.iter().filter(|r| matches!(r, Err(PostError::Rejected(Rejection::NoTurn)))).count(),
-        1
-    );
+    let posted: Vec<_> = results.into_iter().map(|r| r.unwrap()).collect();
+    assert_eq!(posted.iter().filter(|m| m.reply_to.is_some() && m.depth == 1).count(), 1);
+    assert_eq!(posted.iter().filter(|m| m.reply_to.is_none() && m.depth == 0).count(), 1);
 }
 
 #[test]
@@ -293,10 +334,10 @@ fn session_expires_after_30_days() {
 #[test]
 fn rejections_are_audited() {
     let f = fixture();
-    let _ = f.db.post_message(f.room, f.grok, "sem vez", None, T0);
+    let _ = f.db.post_message(f.room, f.grok, "@todos acordem", None, T0);
     let ev = f.db.list_events(None, 10).unwrap();
     let rej = ev.iter().find(|e| e.kind == "message_rejected").unwrap();
-    assert_eq!(rej.detail["code"], "no_turn");
+    assert_eq!(rej.detail["code"], "mention_all_not_allowed");
     assert_eq!(rej.actor_id, Some(f.grok));
 }
 

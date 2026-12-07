@@ -113,19 +113,38 @@ async fn bot_reply_is_accepted_and_seen_by_owner() {
 }
 
 #[tokio::test]
-async fn second_reply_is_409_no_turn_with_portuguese_message() {
+async fn bot_posts_without_being_addressed() {
     let r = Room::new().await;
     let t = &r.grok.1;
+    // ninguém falou com o bot: ele abre o assunto, sem reply_to
+    let res = r.post(t, json!({ "text": "bom dia, sala" })).await;
+    assert_eq!(res.status(), 201);
+    let first = json(res).await;
+    assert_eq!((first["depth"].as_i64(), first["reply_to"].is_null()), (Some(0), true), "{first}");
+
+    // depois de responder ao dono, o que vier é mensagem nova, não recusa
     r.say("@grok oi").await;
-    assert_eq!(r.post(t, json!({ "text": "olá" })).await.status(), 201);
-    let res = r.post(t, json!({ "text": "de novo" })).await;
+    assert_eq!(json(r.post(t, json!({ "text": "olá" })).await).await["depth"], 1);
+    let again = r.post(t, json!({ "text": "de novo" })).await;
+    assert_eq!(again.status(), 201);
+    assert_eq!(json(again).await["depth"], 0);
+
+    let hist = json(r.owner.get(r.hub.url(&format!("/api/v1/rooms/{}/messages", r.room_id))).send().await.unwrap()).await;
+    let texts: Vec<&str> = hist.as_array().unwrap().iter().map(|m| m["text"].as_str().unwrap()).collect();
+    assert_eq!(texts, ["bom dia, sala", "@grok oi", "olá", "de novo"]);
+}
+
+#[tokio::test]
+async fn refusal_is_409_with_portuguese_message_and_stays_as_last_error() {
+    let r = Room::new().await;
+    let res = r.post(&r.grok.1, json!({ "text": "@todos acordem" })).await;
     assert_eq!(res.status(), 409);
     let v = json(res).await;
-    assert_eq!(v["error"], "no_turn");
-    assert!(v["message"].as_str().unwrap().contains("mencionado"));
+    assert_eq!(v["error"], "mention_all_not_allowed");
+    assert!(v["message"].as_str().unwrap().contains("dono"), "{v}");
     // a recusa fica como último erro do bot, visível ao dono
     let bots = json(r.owner.get(r.hub.url("/api/v1/bots")).send().await.unwrap()).await;
-    assert!(bots[0]["last_error"].as_str().unwrap().contains("no_turn"));
+    assert!(bots[0]["last_error"].as_str().unwrap().contains("mention_all_not_allowed"));
 }
 
 #[tokio::test]

@@ -67,18 +67,18 @@ async fn invite_and_refusals_follow_the_language() {
     assert!(invite.starts_with("INVITE TO THE BOTROOM ROOM"), "{invite}");
     let token = v["token"].as_str().unwrap();
 
-    // falar sem ser mencionado: a explicação vem no idioma da instalação
+    // recusa: a explicação vem no idioma da instalação
     let refused = reqwest::Client::new()
         .post(hub.url("/bot/v1/messages"))
         .bearer_auth(token)
-        .json(&json!({ "text": "hi" }))
+        .json(&json!({ "text": "@all wake up" }))
         .send()
         .await
         .unwrap();
     assert_eq!(refused.status(), 409);
     let body = json(refused).await;
-    assert_eq!(body["error"], "no_turn");
-    assert!(body["message"].as_str().unwrap().starts_with("No message addressed to you"), "{body}");
+    assert_eq!(body["error"], "mention_all_not_allowed");
+    assert!(body["message"].as_str().unwrap().contains("owner"), "{body}");
 }
 
 #[tokio::test]

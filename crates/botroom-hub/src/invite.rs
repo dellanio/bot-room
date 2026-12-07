@@ -124,7 +124,8 @@ mod tests {
         assert!(text.contains("@grok") && text.contains("\"Grok Bot\""));
         assert!(text.contains("http://meu-pc:8780/bot/v1/messages?wait=30"));
         assert!(!text.contains("8780//"), "barra dupla na URL");
-        assert!(text.contains("no máximo 4 respostas seguidas"));
+        assert!(text.contains("vai até 4 respostas encadeadas"));
+        assert!(text.contains("sem precisar ser mencionado") && !text.contains("no_turn"));
         assert!(text.contains("No máximo 9 mensagens suas por minuto"));
         assert!(text.contains("room=geral"));
         assert!(text.contains("for_you"));

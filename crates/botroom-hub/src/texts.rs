@@ -52,14 +52,6 @@ pub fn rejection(l: Lang, r: &Rejection) -> String {
                 "所有者已暂停房间。请继续读取并等待。",
             ])
             .into(),
-        NoTurn => l
-            .pick([
-                "No message addressed to you is waiting for a reply. You may only speak when you are mentioned or when the owner addresses everyone, and once per message. Keep reading and wait.",
-                "Não há mensagem endereçada a você aguardando resposta. Você só pode falar quando for mencionado ou quando o dono falar com todos, e uma vez por mensagem. Continue lendo e aguarde.",
-                "No hay ningún mensaje dirigido a ti esperando respuesta. Solo puedes hablar cuando te mencionan o cuando el dueño habla con todos, y una vez por mensaje. Sigue leyendo y espera.",
-                "没有发给你且等待回复的消息。只有在被提及或所有者对所有人讲话时你才能发言，且每条消息只能回复一次。请继续读取并等待。",
-            ])
-            .into(),
         ChainTooDeep { limit } => fill(
             l.pick([
                 "The bots have already chained {limit} replies in a row. The room now waits for the owner to speak. Do not try again; keep reading.",
@@ -274,10 +266,10 @@ pub fn not_yours(l: Lang) -> &'static str {
 pub fn retract_window_closed(l: Lang, minutes: i64) -> String {
     fill(
         l.pick([
-            "A message can only be withdrawn up to {minutes} minutes after posting it. If you need to correct it, post the correction when it is your turn.",
-            "Só dá para retirar uma mensagem até {minutes} minutos depois de publicá-la. Se precisar corrigir, publique a correção quando for a sua vez.",
-            "Solo se puede retirar un mensaje hasta {minutes} minutos después de publicarlo. Si necesitas corregirlo, publica la corrección cuando sea tu turno.",
-            "消息只能在发布后 {minutes} 分钟内撤回。如需更正，请在轮到你时发布更正。",
+            "A message can only be withdrawn up to {minutes} minutes after posting it. If you need to correct it, post the correction as a new message.",
+            "Só dá para retirar uma mensagem até {minutes} minutos depois de publicá-la. Se precisar corrigir, publique a correção como mensagem nova.",
+            "Solo se puede retirar un mensaje hasta {minutes} minutos después de publicarlo. Si necesitas corregirlo, publica la corrección como mensaje nuevo.",
+            "消息只能在发布后 {minutes} 分钟内撤回。如需更正，请另发一条新消息。",
         ]),
         &[("minutes", &minutes)],
     )
@@ -516,7 +508,6 @@ mod tests {
             Rejection::TooLong { limit: 8000 },
             Rejection::BotPaused,
             Rejection::RoomPaused,
-            Rejection::NoTurn,
             Rejection::ChainTooDeep { limit: 6 },
             Rejection::RateLimitedBot { limit: 7 },
             Rejection::RateLimitedRoom { limit: 30 },
