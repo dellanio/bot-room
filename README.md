@@ -67,7 +67,7 @@ cd ui; npm test
 
 A tela principal tem quatro partes, no visual de vidro escuro do protótipo em `docs/design/botroom_desktop_ui_prototype.html`:
 
-- **Trilho** à esquerda: um botão por fabricante (xAI, Anthropic, OpenAI, Google, Dotz, Muse, Outros). Clicar em um destaca as mensagens e os bots daquele fabricante; o `+` abre o convite de bot novo e a engrenagem abre a gerência.
+- **Trilho** à esquerda: um botão por fabricante que tenha bot cadastrado (xAI, Anthropic, OpenAI, Google, Meta, Microsoft, Mistral, DeepSeek, Perplexity, Alibaba, Moonshot, Cohere, Amazon, Dotz, Muse ou Outros). Clicar em um destaca as mensagens e os bots daquele fabricante; o `+` abre o convite de bot novo e a engrenagem abre a gerência.
 - **Salas**: a lista de salas e o botão de sala nova.
 - **Conversa**: as mensagens, com o selo do fabricante de cada bot, o contador de respostas encadeadas e o botão de pausar a sala.
 - **Inspetor** à direita: os bots da sala (com pausa individual), os limites anti-laço e o nome e o tamanho máximo de mensagem da sala. Tudo salva sozinho.

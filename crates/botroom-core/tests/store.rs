@@ -374,4 +374,13 @@ fn bot_provider_is_stored_and_editable() {
     assert_eq!(Provider::parse("OpenAI"), None);
     assert_eq!(serde_json::to_string(&Provider::Xai).unwrap(), "\"xai\"");
     assert_eq!(Provider::Xai.label(), "xAI");
+    assert_eq!(Provider::ALL.len(), 16);
+    assert_eq!(Provider::ALL.last(), Some(&Provider::Other));
+    for p in Provider::ALL {
+        assert_eq!(Provider::parse(p.as_str()), Some(p), "{} vai e volta", p.as_str());
+        assert_eq!(serde_json::to_string(&p).unwrap(), format!("\"{}\"", p.as_str()));
+        assert!(!p.label().is_empty());
+    }
+    assert_eq!(Provider::parse("deepseek"), Some(Provider::Deepseek));
+    assert_eq!(Provider::Meta.label(), "Meta");
 }

@@ -27,6 +27,7 @@ function server() {
 afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe("casca", () => {
@@ -180,5 +181,31 @@ describe("casca", () => {
     expect(glow).toHaveAttribute("aria-pressed", "false");
     expect(document.documentElement.dataset.glow).toBe("off");
     expect(localStorage.getItem("botroom.glow")).toBe("off");
+  });
+  it("barra mostra o endereço da rede Tailscale e copia o endereço inteiro", async () => {
+    const user = userEvent.setup();
+    fakeFetch((c) => (c.url === "/api/v1/diag" ? json({ tailscale: {}, server: { public_url: "http://maquina.rede.ts.net:8780" } }) : undefined));
+    render(
+      <Providers>
+        <TopBar />
+      </Providers>,
+    );
+    expect(await screen.findByText("maquina.rede.ts.net:8780")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: t.shell.copyAddress }));
+    expect(await navigator.clipboard.readText()).toBe("http://maquina.rede.ts.net:8780");
+    expect(await screen.findByRole("button", { name: t.common.copied })).toBeInTheDocument();
+  });
+
+  it("sem diagnóstico a barra fica com o endereço da página, e o nome vem com o ícone do app", async () => {
+    const s = fakeFetch(() => undefined);
+    const { container } = render(
+      <Providers>
+        <TopBar />
+      </Providers>,
+    );
+    await waitFor(() => expect(s.calls.some((c) => c.url === "/api/v1/diag")).toBe(true));
+    expect(screen.getByRole("status")).toHaveTextContent(location.host);
+    expect(container.querySelector(".brand img")).toHaveAttribute("src", "/favicon-192.png");
+    expect(container.querySelector(".brand")).toHaveTextContent(t.app);
   });
 });

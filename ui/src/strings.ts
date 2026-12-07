@@ -14,6 +14,7 @@ export const t = {
   conn: { live: "Ao vivo", active: "Ativo", reconnecting: "Reconectando…" },
   shell: {
     glow: "Brilho ambiente",
+    copyAddress: "Copiar endereço do servidor",
     makers: "Fabricantes",
     allBots: "Todos os bots",
     makerTip: (name: string, online: number) => `${name}: ${online === 1 ? "1 bot conectado" : `${online} bots conectados`}`,

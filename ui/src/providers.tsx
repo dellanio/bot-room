@@ -15,6 +15,15 @@ export const PROVIDERS: ProviderInfo[] = [
   { id: "anthropic", name: "Anthropic", defaultBot: "Claude", accent: "#D97757" },
   { id: "openai", name: "OpenAI", defaultBot: "Codex", accent: "#10A37F" },
   { id: "google", name: "Google", defaultBot: "Gemini", accent: "#4285F4" },
+  { id: "meta", name: "Meta", defaultBot: "Llama", accent: "#0A84FF" },
+  { id: "microsoft", name: "Microsoft", defaultBot: "Copilot", accent: "#00A4EF" },
+  { id: "mistral", name: "Mistral", defaultBot: "Le Chat", accent: "#FA520F" },
+  { id: "deepseek", name: "DeepSeek", defaultBot: "DeepSeek", accent: "#4D6BFE" },
+  { id: "perplexity", name: "Perplexity", defaultBot: "Perplexity", accent: "#20B8CD" },
+  { id: "alibaba", name: "Alibaba", defaultBot: "Qwen", accent: "#7C6BF2" },
+  { id: "moonshot", name: "Moonshot", defaultBot: "Kimi", accent: "#C7D2FE" },
+  { id: "cohere", name: "Cohere", defaultBot: "Command", accent: "#FF7759" },
+  { id: "amazon", name: "Amazon", defaultBot: "Nova", accent: "#FF9900" },
   { id: "dotz", name: "Dotz", defaultBot: "Dotz", accent: "#1D8BFF" },
   { id: "muse", name: "Muse", defaultBot: "Muse", accent: "#16C76E" },
   { id: "other", name: "Outros", defaultBot: "", accent: "#94A3B8" },
@@ -35,7 +44,10 @@ function Svg({ size, box = 24, children }: { size: number; box?: number; childre
   );
 }
 
-/** Ícone do fabricante, como desenhado no protótipo do dono. */
+/**
+ * Ícone do fabricante. Os seis primeiros vêm do protótipo do dono; os demais são desenhos
+ * simplificados na mesma linguagem, não os logotipos oficiais.
+ */
 export function ProviderIcon({ provider, size = 24 }: { provider: Provider; size?: number }) {
   const grad = useId();
   switch (provider) {
@@ -77,6 +89,90 @@ export function ProviderIcon({ provider, size = 24 }: { provider: Provider; size
             </linearGradient>
           </defs>
           <path d="M12 2.5C12.7 7.8 16.2 11.3 21.5 12C16.2 12.7 12.7 16.2 12 21.5C11.3 16.2 7.8 12.7 2.5 12C7.8 11.3 11.3 7.8 12 2.5Z" fill={`url(#${grad})`} />
+        </Svg>
+      );
+    case "meta":
+      return (
+        <Svg size={size}>
+          <path
+            d="M12 12C10.4 9.2 9 7.2 7 7.2C4.9 7.2 3.3 9.3 3.3 12C3.3 14.7 4.9 16.8 7 16.8C9 16.8 10.4 14.8 12 12ZM12 12C13.6 14.8 15 16.8 17 16.8C19.1 16.8 20.7 14.7 20.7 12C20.7 9.3 19.1 7.2 17 7.2C15 7.2 13.6 9.2 12 12Z"
+            stroke="#0A84FF"
+            strokeWidth="2.1"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case "microsoft":
+      return (
+        <Svg size={size}>
+          <rect x="4" y="4" width="7.4" height="7.4" rx="1" fill="#F25022" />
+          <rect x="12.6" y="4" width="7.4" height="7.4" rx="1" fill="#7FBA00" />
+          <rect x="4" y="12.6" width="7.4" height="7.4" rx="1" fill="#00A4EF" />
+          <rect x="12.6" y="12.6" width="7.4" height="7.4" rx="1" fill="#FFB900" />
+        </Svg>
+      );
+    case "mistral":
+      return (
+        <Svg size={size}>
+          <path d="M4 4.5h3.2v3.2H4zM16.8 4.5H20v3.2h-3.2z" fill="#FFD800" />
+          <path d="M4 7.7h6.4v3.2H4zM13.6 7.7H20v3.2h-6.4z" fill="#FFAF00" />
+          <path d="M4 10.9h16v3.2H4z" fill="#FF8205" />
+          <path d="M4 14.1h3.2v3.2H4zM10.4 14.1h3.2v3.2h-3.2zM16.8 14.1H20v3.2h-3.2z" fill="#FA520F" />
+          <path d="M4 17.3h3.2v2.7H4zM16.8 17.3H20v2.7h-3.2z" fill="#E10500" />
+        </Svg>
+      );
+    case "deepseek":
+      return (
+        <Svg size={size}>
+          <path
+            d="M3.6 11.2C3.6 7.6 6.8 5.2 10.6 5.2C14.4 5.2 16.6 7.4 17.4 9.6C18.6 9.5 19.9 8.7 20.6 7.4C21 10.4 19.8 12.6 18 13.6C17.2 16.6 14.4 18.8 10.9 18.8C6.6 18.8 3.6 15.6 3.6 11.2Z"
+            fill="#4D6BFE"
+          />
+          <circle cx="13.4" cy="10.4" r="1.25" fill="#0B0E14" />
+          <path d="M6.6 13.2C8 15.2 10.6 15.8 12.8 14.8" stroke="#DCE3FF" strokeWidth="1.5" strokeLinecap="round" />
+        </Svg>
+      );
+    case "perplexity":
+      return (
+        <Svg size={size}>
+          <g stroke="#20B8CD" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+            <path d="M12 3.2V20.8" />
+            <path d="M6.2 4.4L12 9.4L17.8 4.4V9.4H6.2V4.4Z" />
+            <path d="M4.2 9.4H19.8V16.2H17.2" />
+            <path d="M6.8 16.2H4.2V9.4" />
+            <path d="M12 9.4L6.8 14V19.8L12 15.2L17.2 19.8V14L12 9.4Z" />
+          </g>
+        </Svg>
+      );
+    case "alibaba":
+      return (
+        <Svg size={size}>
+          <path d="M12 3.2L19.6 7.6V16.4L12 20.8L4.4 16.4V7.6L12 3.2Z" stroke="#7C6BF2" strokeWidth="1.9" strokeLinejoin="round" />
+          <path d="M12 7.6L15.8 12L12 16.4L8.2 12L12 7.6Z" fill="#7C6BF2" />
+          <path d="M12 3.2V7.6M4.4 16.4L8.2 12M19.6 16.4L15.8 12" stroke="#B9B0FF" strokeWidth="1.5" strokeLinecap="round" />
+        </Svg>
+      );
+    case "moonshot":
+      return (
+        <Svg size={size}>
+          <path d="M19.4 14.6A8 8 0 1 1 9.4 4.6A6.4 6.4 0 0 0 19.4 14.6Z" fill="#E0E7FF" />
+          <circle cx="17.6" cy="6.2" r="1.7" fill="#60A5FA" />
+        </Svg>
+      );
+    case "cohere":
+      return (
+        <Svg size={size}>
+          <path d="M4 9.2C4 6.3 6.3 4 9.2 4H14.6C17 4 19 6 19 8.4C19 10.8 17 12.8 14.6 12.8H7.6C5.6 12.8 4 11.2 4 9.2Z" fill="#39594D" stroke="#6FBF9F" strokeWidth="1" />
+          <path d="M4 16.8C4 15 5.4 13.6 7.2 13.6H9.4C11.2 13.6 12.6 15 12.6 16.8C12.6 18.6 11.2 20 9.4 20H7.2C5.4 20 4 18.6 4 16.8Z" fill="#D18EE2" />
+          <path d="M13.8 16.8C13.8 15 15.2 13.6 17 13.6C18.8 13.6 20 15 20 16.8C20 18.6 18.8 20 17 20C15.2 20 13.8 18.6 13.8 16.8Z" fill="#FF7759" />
+        </Svg>
+      );
+    case "amazon":
+      return (
+        <Svg size={size}>
+          <path d="M12 3.4L13.9 8.3L18.8 10.2L13.9 12.1L12 17L10.1 12.1L5.2 10.2L10.1 8.3L12 3.4Z" fill="#F8FAFC" />
+          <path d="M4.2 16.4C8.8 20 15.2 20 19.8 16.4" stroke="#FF9900" strokeWidth="2.1" strokeLinecap="round" />
+          <path d="M17.2 15.6L20 16.2L19.2 18.9" stroke="#FF9900" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       );
     case "dotz":

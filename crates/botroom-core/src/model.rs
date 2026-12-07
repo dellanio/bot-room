@@ -64,6 +64,15 @@ pub enum Provider {
     Anthropic,
     Openai,
     Google,
+    Meta,
+    Microsoft,
+    Mistral,
+    Deepseek,
+    Perplexity,
+    Alibaba,
+    Moonshot,
+    Cohere,
+    Amazon,
     Dotz,
     Muse,
     #[default]
@@ -71,28 +80,48 @@ pub enum Provider {
 }
 
 impl Provider {
+    /// Todos os fabricantes, na ordem em que o painel os mostra; "Outros" por último.
+    pub const ALL: [Provider; 16] = [
+        Provider::Xai,
+        Provider::Anthropic,
+        Provider::Openai,
+        Provider::Google,
+        Provider::Meta,
+        Provider::Microsoft,
+        Provider::Mistral,
+        Provider::Deepseek,
+        Provider::Perplexity,
+        Provider::Alibaba,
+        Provider::Moonshot,
+        Provider::Cohere,
+        Provider::Amazon,
+        Provider::Dotz,
+        Provider::Muse,
+        Provider::Other,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Provider::Xai => "xai",
             Provider::Anthropic => "anthropic",
             Provider::Openai => "openai",
             Provider::Google => "google",
+            Provider::Meta => "meta",
+            Provider::Microsoft => "microsoft",
+            Provider::Mistral => "mistral",
+            Provider::Deepseek => "deepseek",
+            Provider::Perplexity => "perplexity",
+            Provider::Alibaba => "alibaba",
+            Provider::Moonshot => "moonshot",
+            Provider::Cohere => "cohere",
+            Provider::Amazon => "amazon",
             Provider::Dotz => "dotz",
             Provider::Muse => "muse",
             Provider::Other => "other",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
-        Some(match s {
-            "xai" => Provider::Xai,
-            "anthropic" => Provider::Anthropic,
-            "openai" => Provider::Openai,
-            "google" => Provider::Google,
-            "dotz" => Provider::Dotz,
-            "muse" => Provider::Muse,
-            "other" => Provider::Other,
-            _ => return None,
-        })
+        Provider::ALL.into_iter().find(|p| p.as_str() == s)
     }
     /// Nome para mostrar a pessoas (e no convite).
     pub fn label(self) -> &'static str {
@@ -101,6 +130,15 @@ impl Provider {
             Provider::Anthropic => "Anthropic",
             Provider::Openai => "OpenAI",
             Provider::Google => "Google",
+            Provider::Meta => "Meta",
+            Provider::Microsoft => "Microsoft",
+            Provider::Mistral => "Mistral",
+            Provider::Deepseek => "DeepSeek",
+            Provider::Perplexity => "Perplexity",
+            Provider::Alibaba => "Alibaba",
+            Provider::Moonshot => "Moonshot",
+            Provider::Cohere => "Cohere",
+            Provider::Amazon => "Amazon",
             Provider::Dotz => "Dotz",
             Provider::Muse => "Muse",
             Provider::Other => "Outros",

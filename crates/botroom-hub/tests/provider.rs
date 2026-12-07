@@ -27,6 +27,7 @@ async fn unknown_provider_is_422_and_creates_nothing() {
     let v = json(r).await;
     assert_eq!(v["error"], "invalid_provider");
     assert!(v["message"].as_str().unwrap().contains("xai"), "a mensagem lista os valores aceitos");
+    assert!(v["message"].as_str().unwrap().contains("mistral"), "a lista inclui os fabricantes novos");
     let bots = json(owner.get(hub.url("/api/v1/bots")).send().await.unwrap()).await;
     assert_eq!(bots.as_array().unwrap().len(), 0);
 

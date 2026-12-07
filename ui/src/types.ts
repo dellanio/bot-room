@@ -2,7 +2,9 @@ export type MemberKind = "human" | "bot";
 export type MemberStatus = "human" | "online" | "away" | "paused" | "error" | "never_connected";
 
 /** Fabricante do bot; só muda a aparência. */
-export type Provider = "xai" | "anthropic" | "openai" | "google" | "dotz" | "muse" | "other";
+export type Provider =
+  | "xai" | "anthropic" | "openai" | "google" | "meta" | "microsoft" | "mistral" | "deepseek"
+  | "perplexity" | "alibaba" | "moonshot" | "cohere" | "amazon" | "dotz" | "muse" | "other";
 
 export interface Member {
   id: number;

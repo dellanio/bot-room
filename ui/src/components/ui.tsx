@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { hueOf, initials } from "../format";
 import { t } from "../strings";
-import { ProviderIcon } from "../providers";
+import { ProviderIcon, providerOf } from "../providers";
 import type { MemberStatus, Provider } from "../types";
 
 const PATHS: Record<string, ReactNode> = {
@@ -169,7 +169,7 @@ export function Avatar({
   }
   if (provider && provider !== "other") {
     return (
-      <span className="avatar avatar-maker" data-provider={provider} style={style} aria-hidden="true">
+      <span className="avatar avatar-maker" data-provider={provider} style={{ ...style, ["--maker" as string]: providerOf(provider).accent }} aria-hidden="true">
         <ProviderIcon provider={provider} size={Math.round(size * 0.62)} />
       </span>
     );

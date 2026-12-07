@@ -80,9 +80,9 @@ fn parse_provider(raw: Option<&str>) -> ApiResult<Option<Provider>> {
     match raw {
         None => Ok(None),
         Some(s) => Provider::parse(s).map(Some).ok_or_else(|| {
-            ApiError::new(422, "invalid_provider").with_message(
-                "Fabricante desconhecido. Use um destes: xai, anthropic, openai, google, dotz, muse, other.",
-            )
+            let known: Vec<&str> = Provider::ALL.iter().map(|p| p.as_str()).collect();
+            ApiError::new(422, "invalid_provider")
+                .with_message(format!("Fabricante desconhecido. Use um destes: {}.", known.join(", ")))
         }),
     }
 }

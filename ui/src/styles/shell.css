@@ -15,7 +15,11 @@
 .topbar-side { display: flex; align-items: center; gap: 0.25rem; min-width: 0; }
 .topbar-end { justify-content: flex-end; }
 .topbar-center { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.brand { font: 700 0.875rem var(--font-display); letter-spacing: 0.01em; }
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 700 1.0625rem var(--font-display); letter-spacing: 0.005em; white-space: nowrap; }
+.brand img { width: 1.5rem; height: 1.5rem; flex: none; }
+.topbar-center { gap: 0.625rem; }
+.copy-address { margin-left: -0.375rem; color: var(--text-2); }
+.copy-address[data-copied] { color: var(--ok); }
 .server-pill {
   display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0;
   padding: 0.15rem 0.7rem; font: 500 0.6875rem/1.5 var(--mono); color: var(--text-2);
@@ -41,6 +45,13 @@
   overflow-y: auto; scrollbar-width: none;
 }
 .rail-group { display: flex; flex-direction: column; align-items: center; gap: 0.625rem; }
+/* com muitos fabricantes, só a lista deles rola: convidar e gerência ficam sempre à vista */
+.rail:not(.rail-compact) { overflow: hidden; gap: 0.625rem; }
+.rail:not(.rail-compact) > .rail-group:first-child {
+  flex: 1; min-height: 0; align-self: stretch; padding-block: 2px;
+  overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
+}
+.rail:not(.rail-compact) > .rail-group:first-child > * { flex: none; }
 .rail-divider { width: 2rem; height: 1px; background: rgba(255, 255, 255, 0.12); }
 .rail-item {
   position: relative; width: 44px; height: 44px; flex: none; padding: 0;
@@ -145,6 +156,6 @@ dialog.drawer-right .drawer-body { padding-right: max(1rem, env(safe-area-inset-
 @media (max-width: 34rem) {
   .hide-narrow { display: none; }
   .show-narrow { display: inline; }
-  .brand { display: none; }
+  .brand > span { display: none; }
   .server-sep, .server-host { display: none; }
 }
