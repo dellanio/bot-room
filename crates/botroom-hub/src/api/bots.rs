@@ -21,6 +21,7 @@ pub fn routes() -> Router<AppState> {
         .route("/bots", get(list).post(create))
         .route("/bots/{id}", patch(update).delete(remove))
         .route("/bots/{id}/token", post(regenerate).delete(revoke))
+        .route("/bots/{id}/webhook", axum::routing::delete(remove_webhook))
         .route(
             "/members/{id}/avatar",
             // o limite real (2 MB) é conferido em store_avatar, para a resposta sair em JSON
@@ -38,6 +39,7 @@ fn bot_or_404(st: &AppState, id: Id) -> ApiResult<Member> {
 fn bot_json(st: &AppState, m: &Member, now: i64) -> ApiResult<Value> {
     let mut v = member_json(st, m, now);
     v["rooms"] = json!(st.db.rooms_of_member(m.id)?.iter().map(|r| r.id).collect::<Vec<_>>());
+    v["webhook"] = crate::webhook::webhook_json(st.db.webhook(m.id)?.as_ref());
     Ok(v)
 }
 
@@ -183,6 +185,17 @@ async fn revoke(State(st): State<AppState>, _s: OwnerSession, Path(id): Path<Id>
     st.db.log_event("token_revoked", Some(id), None, json!({}), now_ms())?;
     st.hub.publish(RoomEvent::BotsChanged);
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// O dono desliga o webhook de um bot.
+async fn remove_webhook(State(st): State<AppState>, _s: OwnerSession, Path(id): Path<Id>) -> ApiResult<Json<Value>> {
+    let bot = bot_or_404(&st, id)?;
+    let now = now_ms();
+    if st.db.clear_webhook(id)? {
+        st.db.log_event("webhook_removed", Some(id), None, json!({ "by": "owner" }), now)?;
+        st.hub.publish(RoomEvent::BotsChanged);
+    }
+    Ok(Json(bot_json(&st, &bot, now)?))
 }
 
 /// Apaga do disco um ícone que nenhum membro usa mais.

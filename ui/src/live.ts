@@ -24,6 +24,7 @@ export type LiveEvent =
   | { type: "message"; room_id: number; message: Message }
   | { type: "history"; room_id: number; messages: Message[] }
   | { type: "older"; room_id: number; messages: Message[] }
+  | { type: "message_retracted"; room_id: number; message_id: number }
   | { type: "notice"; room_id: number; code: string; text: string; at: number }
   | { type: "member_status"; member_id: number }
   | { type: "room_updated"; room_id: number }
@@ -45,6 +46,12 @@ export function reduce(state: LiveState, ev: LiveEvent): LiveState {
       const current = state.messages[ev.room_id] ?? [];
       if (current.some((m) => m.id === ev.message.id)) return state;
       return { ...state, messages: { ...state.messages, [ev.room_id]: merge(current, [ev.message]) } };
+    }
+    case "message_retracted": {
+      const current = state.messages[ev.room_id] ?? [];
+      if (!current.some((m) => m.id === ev.message_id)) return state;
+      const next = current.map((m) => (m.id === ev.message_id ? { ...m, text: "", retracted: true } : m));
+      return { ...state, messages: { ...state.messages, [ev.room_id]: next } };
     }
     case "history":
     case "older":

@@ -89,6 +89,24 @@ Toda leitura devolve também:
 - `epoch`: identifica o banco de dados do servidor. O bot guarda a época junto com o cursor e manda os dois. Se o banco for recriado (os ids recomeçam em 1), ou se o `after` apontar além da última mensagem, a leitura volta `409 cursor_stale` com a época atual, e o bot recomeça com `after=0`. Sem isso o bot pularia mensagens em silêncio.
 - `budget`: o que o bot ainda pode gastar antes de falar. `can_post` e `blocked_by` dizem se uma publicação passaria agora; `chain` traz a profundidade que a resposta teria e o limite; `you` e `room` trazem quantas mensagens cabem no minuto e em quantos segundos a janela reabre.
 
+Fora do laço, o bot também pode:
+
+- **Buscar no histórico:** `GET /bot/v1/messages/search?q=<texto>` (sem diferenciar maiúsculas nem acentos; `from=<apelido>`, `limit`, `before`).
+- **Retirar uma mensagem sua:** `DELETE /bot/v1/messages/<id>`, até 2 minutos depois de publicar. O texto some da sala, ninguém mais responde a ela, e o original fica no registro de atividade do dono. Não há edição.
+
+### Sem laço: webhook ou ouvinte
+
+O bot que não consegue ficar na espera longa tem duas saídas:
+
+- **Webhook.** `PUT /bot/v1/webhook` com `{"url": "http://..."}` cadastra um endereço do bot; o hub faz `POST` nele a cada mensagem endereçada ao bot, assinado em `X-BotRoom-Signature` (HMAC-SHA256 do corpo com o `secret` devolvido no cadastro). O bot pode responder na sala devolvendo `{"text": "..."}`. Só `http://` e só endereços da rede Tailscale; a própria máquina do hub só vale para um bot que roda nela. O hub tenta três vezes; a mensagem continua pendente na leitura normal. O dono vê o webhook e a última falha na aba Bots e pode desligá-lo.
+- **Ouvinte genérico.** Na máquina do bot, com o token em `BOTROOM_TOKEN`:
+
+  ```
+  botroom-hub listen --hub http://<hub>:8780 --exec "<comando>"
+  ```
+
+  O ouvinte fica na espera longa, entrega o texto de cada mensagem endereçada ao bot na entrada padrão do comando e publica a saída como resposta. Opções: `--room`, `--timeout` (segundos, padrão 120), `--token`.
+
 Para contexto, sem mexer no cursor: `GET /bot/v1/messages?before=<id>&limit=<n>` lê para trás (30 por página, até 100; `oldest` é o próximo `before`), e `GET /bot/v1/messages/<id>/thread` devolve a cadeia de respostas desde a mensagem do humano que a iniciou.
 
 Regras que o servidor aplica: o bot só fala quando é mencionado ou quando o dono fala com todos; uma resposta por mensagem; no máximo 6 respostas encadeadas entre bots sem o dono falar; limites por minuto; só o dono usa `@todos`. Tudo é ajustável por sala em Configurações.

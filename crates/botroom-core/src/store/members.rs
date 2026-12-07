@@ -5,6 +5,16 @@ use crate::model::{EntryMode, Id, Member, MemberKind, Provider, Room};
 use crate::token::{hash_token, new_code, new_token};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
+/// Endereço que o hub chama quando chega mensagem para o bot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Webhook {
+    pub url: String,
+    /// Chave com que o hub assina cada entrega.
+    pub secret: String,
+    pub last_ok_at: Option<i64>,
+    pub last_error: Option<String>,
+}
+
 /// Bot recém-criado (ou com token refeito). O token em claro só existe aqui.
 #[derive(Debug, Clone)]
 pub struct NewBot {
@@ -108,7 +118,8 @@ fn issue_token(c: &Connection, bot_id: Id) -> Result<NewBot> {
     let token = new_token();
     let invite_code = new_code();
     let n = c.execute(
-        "UPDATE members SET token_hash = ?1, invite_code = ?2 WHERE id = ?3 AND kind = 'bot' AND deleted_at IS NULL",
+        "UPDATE members SET token_hash = ?1, invite_code = ?2, webhook_url = NULL, webhook_secret = NULL, \
+         webhook_ok_at = NULL, webhook_error = NULL WHERE id = ?3 AND kind = 'bot' AND deleted_at IS NULL",
         params![hash_token(&token), invite_code, bot_id],
     )?;
     if n == 0 {
@@ -172,6 +183,64 @@ impl Db {
         })
     }
 
+    pub fn webhook(&self, member_id: Id) -> Result<Option<Webhook>> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT webhook_url, webhook_secret, webhook_ok_at, webhook_error FROM members \
+                 WHERE id = ?1 AND deleted_at IS NULL AND webhook_url IS NOT NULL",
+                [member_id],
+                |r| Ok(Webhook { url: r.get(0)?, secret: r.get(1)?, last_ok_at: r.get(2)?, last_error: r.get(3)? }),
+            )
+            .optional()?)
+        })
+    }
+
+    /// Cadastra (ou troca) o webhook do bot; o histórico de entregas recomeça.
+    pub fn set_webhook(&self, member_id: Id, url: &str, secret: &str) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE members SET webhook_url = ?1, webhook_secret = ?2, webhook_ok_at = NULL, webhook_error = NULL \
+                 WHERE id = ?3",
+                params![url, secret, member_id],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Remove o webhook. Devolve se havia um.
+    pub fn clear_webhook(&self, member_id: Id) -> Result<bool> {
+        self.with(|c| {
+            Ok(c.execute(
+                "UPDATE members SET webhook_url = NULL, webhook_secret = NULL, webhook_ok_at = NULL, webhook_error = NULL \
+                 WHERE id = ?1 AND webhook_url IS NOT NULL",
+                [member_id],
+            )? > 0)
+        })
+    }
+
+    /// Registra o resultado da última entrega: `error` nulo é entrega certa.
+    pub fn webhook_result(&self, member_id: Id, error: Option<&str>, now: i64) -> Result<()> {
+        self.with(|c| {
+            match error {
+                None => c.execute("UPDATE members SET webhook_ok_at = ?1, webhook_error = NULL WHERE id = ?2", params![now, member_id])?,
+                Some(e) => c.execute("UPDATE members SET webhook_error = ?1 WHERE id = ?2", params![e, member_id])?,
+            };
+            Ok(())
+        })
+    }
+
+    /// Bots com webhook que têm a vez de responder a esta mensagem.
+    pub fn webhooks_for_message(&self, message_id: Id) -> Result<Vec<Id>> {
+        self.with(|c| {
+            let mut st = c.prepare(
+                "SELECT t.member_id FROM turns t JOIN members m ON m.id = t.member_id \
+                 WHERE t.message_id = ?1 AND t.answered_by IS NULL AND m.webhook_url IS NOT NULL AND m.deleted_at IS NULL",
+            )?;
+            let rows = st.query_map([message_id], |r| r.get(0))?.collect::<rusqlite::Result<Vec<Id>>>()?;
+            Ok(rows)
+        })
+    }
+
     /// Apaga um membro sem apagar o histórico: as mensagens continuam com o
     /// nome do autor, o token deixa de valer e o apelido fica livre.
     pub fn delete_member(&self, id: Id) -> Result<()> {
@@ -179,7 +248,7 @@ impl Db {
             let tx = c.transaction()?;
             let n = tx.execute(
                 "UPDATE members SET deleted_at = CAST(strftime('%s','now') AS INTEGER) * 1000, token_hash = NULL, \
-                 invite_code = NULL, handle = handle || '~' || id WHERE id = ?1 AND deleted_at IS NULL",
+                 webhook_url = NULL, webhook_secret = NULL, invite_code = NULL, handle = handle || '~' || id WHERE id = ?1 AND deleted_at IS NULL",
                 [id],
             )?;
             if n == 0 {
@@ -198,7 +267,11 @@ impl Db {
 
     pub fn revoke_token(&self, bot_id: Id) -> Result<()> {
         self.with(|c| {
-            c.execute("UPDATE members SET token_hash = NULL, invite_code = NULL WHERE id = ?1", [bot_id])?;
+            c.execute(
+                "UPDATE members SET token_hash = NULL, invite_code = NULL, webhook_url = NULL, webhook_secret = NULL, \
+                 webhook_ok_at = NULL, webhook_error = NULL WHERE id = ?1",
+                [bot_id],
+            )?;
             Ok(())
         })
     }

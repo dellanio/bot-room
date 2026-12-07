@@ -31,7 +31,7 @@ impl From<rusqlite::Error> for PostError {
     }
 }
 
-const MSG_COLS: &str = "id, room_id, author_id, text, audience, reply_to, depth, created_at";
+const MSG_COLS: &str = "id, room_id, author_id, text, audience, reply_to, depth, created_at, retracted_at";
 const WINDOW_MS: i64 = 60_000;
 const MAX_THREAD: usize = 200;
 
@@ -46,6 +46,7 @@ fn message_from_row(r: &Row) -> rusqlite::Result<Message> {
         reply_to: r.get(5)?,
         depth: r.get(6)?,
         created_at: r.get(7)?,
+        retracted_at: r.get(8)?,
     })
 }
 
@@ -100,6 +101,70 @@ fn window(c: &Connection, room_id: Id, author: Option<Id>, now: i64) -> Result<(
 fn rate_budget(limit: u32, (used, oldest): (u32, Option<i64>), now: i64) -> RateBudget {
     let ms = oldest.map(|t| (t + WINDOW_MS - now).max(0)).unwrap_or(0);
     RateBudget { left: limit.saturating_sub(used), limit, resets_in_s: ((ms + 999) / 1000) as u64 }
+}
+
+/// Por que uma retirada não aconteceu.
+#[derive(Debug)]
+pub enum RetractError {
+    NotFound,
+    /// A mensagem é de outro membro.
+    NotYours,
+    /// Passou do prazo para retirar.
+    WindowClosed,
+    Core(CoreError),
+}
+
+impl From<CoreError> for RetractError {
+    fn from(e: CoreError) -> Self {
+        RetractError::Core(e)
+    }
+}
+
+impl From<rusqlite::Error> for RetractError {
+    fn from(e: rusqlite::Error) -> Self {
+        RetractError::Core(e.into())
+    }
+}
+
+/// Minúsculas e sem acentos do português, para a busca não depender deles.
+pub fn fold(text: &str) -> String {
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            other => other,
+        })
+        .collect()
+}
+
+fn retract(c: &mut Connection, id: Id, member_id: Id, now: i64, window_ms: i64) -> std::result::Result<Message, RetractError> {
+    let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let msg = tx
+        .query_row(&format!("SELECT {MSG_COLS} FROM messages WHERE id = ?1"), [id], message_from_row)
+        .optional()?
+        .ok_or(RetractError::NotFound)?;
+    if msg.author_id != member_id {
+        return Err(RetractError::NotYours);
+    }
+    if msg.retracted_at.is_some() {
+        return Ok(msg);
+    }
+    if now - msg.created_at > window_ms {
+        return Err(RetractError::WindowClosed);
+    }
+    tx.execute("UPDATE messages SET text = '', retracted_at = ?1 WHERE id = ?2", params![now, id])?;
+    // ninguém mais deve responder a uma mensagem que foi retirada
+    tx.execute("UPDATE turns SET answered_by = 0 WHERE message_id = ?1 AND answered_by IS NULL", [id])?;
+    // o dono continua podendo ver o que foi dito
+    log_event(&tx, "message_retracted", Some(member_id), Some(msg.room_id), json!({ "message_id": id, "text": msg.text }), now)?;
+    tx.commit()?;
+    Ok(Message { text: String::new(), retracted_at: Some(now), ..msg })
 }
 
 fn excerpt(text: &str) -> String {
@@ -249,6 +314,7 @@ fn post(
         reply_to: accepted.reply_to,
         depth: accepted.depth,
         created_at: now,
+        retracted_at: None,
     })
 }
 
@@ -299,6 +365,49 @@ impl Db {
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             rows.reverse();
             Ok(rows)
+        })
+    }
+
+    /// O autor retira a própria mensagem, dentro do prazo. O texto sai da
+    /// sala e fica só na auditoria; repetir a retirada não é erro.
+    pub fn retract_message(&self, id: Id, member_id: Id, now: i64, window_ms: i64) -> std::result::Result<Message, RetractError> {
+        let mut out = None;
+        let locked = self.with(|c| {
+            out = Some(retract(c, id, member_id, now, window_ms));
+            Ok(())
+        });
+        match (locked, out) {
+            (Ok(()), Some(res)) => res,
+            (Err(e), _) => Err(RetractError::Core(e)),
+            (Ok(()), None) => Err(RetractError::Core(CoreError::Invalid("retirada não executada".into()))),
+        }
+    }
+
+    /// As `limit` mensagens mais recentes da sala, anteriores a `before`, cujo
+    /// texto contém `query` (sem diferenciar maiúsculas nem acentos), em ordem
+    /// crescente. `author` restringe a um autor. Mensagens retiradas ficam de fora.
+    pub fn search_messages(&self, room_id: Id, query: &str, author: Option<Id>, before: Option<Id>, limit: u32) -> Result<Vec<Message>> {
+        let needle = fold(query);
+        self.with(|c| {
+            // O volume de uma sala é pequeno: comparar em Rust dá a busca sem
+            // acentos que o LIKE do SQLite não dá.
+            let mut st = c.prepare(&format!(
+                "SELECT {MSG_COLS} FROM messages WHERE room_id = ?1 AND id < ?2 AND retracted_at IS NULL \
+                 AND (?3 IS NULL OR author_id = ?3) ORDER BY id DESC"
+            ))?;
+            let mut rows = st.query(params![room_id, before.unwrap_or(i64::MAX), author])?;
+            let mut found = Vec::new();
+            while let Some(r) = rows.next()? {
+                let m = message_from_row(r)?;
+                if fold(&m.text).contains(&needle) {
+                    found.push(m);
+                    if found.len() as u32 >= limit {
+                        break;
+                    }
+                }
+            }
+            found.reverse();
+            Ok(found)
         })
     }
 

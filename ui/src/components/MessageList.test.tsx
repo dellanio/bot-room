@@ -25,6 +25,12 @@ describe("MessageList", () => {
     expect((window as unknown as Record<string, unknown>).__x).toBeUndefined();
   });
 
+  it("mostra o aviso no lugar do texto de uma mensagem retirada", () => {
+    render(<MessageList messages={[{ ...base, text: "", retracted: true }]} notices={[]} handles={["grok"]} selfId={1} />);
+    expect(screen.getByText(t.room.retracted)).toBeInTheDocument();
+    expect(screen.getByText("Grok Bot")).toBeInTheDocument();
+  });
+
   it("realça menções conhecidas e mostra o autor", () => {
     render(<MessageList messages={[{ ...base, text: "oi @grok e @fulano" }]} notices={[]} handles={["grok"]} selfId={1} />);
     expect(screen.getByText("@grok", { selector: "mark" }).tagName).toBe("MARK");

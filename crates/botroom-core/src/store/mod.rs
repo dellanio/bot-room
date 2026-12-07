@@ -6,6 +6,6 @@ mod owner;
 mod rooms;
 
 pub use events::Event;
-pub use members::NewBot;
-pub use messages::{Budget, ChainBudget, PostError, RateBudget};
+pub use members::{NewBot, Webhook};
+pub use messages::{fold, Budget, ChainBudget, PostError, RateBudget, RetractError};
 pub use owner::constant_time_eq;

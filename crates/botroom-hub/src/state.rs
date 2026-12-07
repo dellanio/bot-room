@@ -14,6 +14,8 @@ pub enum RoomEvent {
     Message { room_id: Id, message: Value },
     /// Aviso do sistema, como "cadeia interrompida".
     Notice { room_id: Id, code: String, text: String },
+    /// O autor retirou a mensagem; o texto dela some da sala.
+    MessageRetracted { room_id: Id, message_id: Id },
     MemberStatus { member_id: Id },
     RoomUpdated { room_id: Id },
     BotsChanged,
@@ -25,6 +27,9 @@ impl RoomEvent {
             RoomEvent::Message { room_id, message } => json!({ "type": "message", "room_id": room_id, "message": message }),
             RoomEvent::Notice { room_id, code, text } => {
                 json!({ "type": "notice", "room_id": room_id, "code": code, "text": text, "at": now })
+            }
+            RoomEvent::MessageRetracted { room_id, message_id } => {
+                json!({ "type": "message_retracted", "room_id": room_id, "message_id": message_id })
             }
             RoomEvent::MemberStatus { member_id } => json!({ "type": "member_status", "member_id": member_id }),
             RoomEvent::RoomUpdated { room_id } => json!({ "type": "room_updated", "room_id": room_id }),

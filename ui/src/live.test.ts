@@ -13,6 +13,14 @@ const msg = (id: number, room_id: number, text = "oi"): Message => ({
 });
 
 describe("reduce", () => {
+  it("esvazia e marca a mensagem que o autor retirou", () => {
+    let s = reduce(initialLive, { type: "history", room_id: 1, messages: [msg(1, 1, "fica"), msg(2, 1, "sai")] });
+    s = reduce(s, { type: "message_retracted", room_id: 1, message_id: 2 });
+    expect(s.messages[1].map((m) => [m.text, m.retracted ?? false])).toEqual([["fica", false], ["", true]]);
+    // retirada de mensagem que o painel não carregou não muda nada
+    expect(reduce(s, { type: "message_retracted", room_id: 1, message_id: 9 })).toBe(s);
+  });
+
   it("põe a mensagem nova no fim da sala certa", () => {
     let s = reduce(initialLive, { type: "history", room_id: 1, messages: [msg(1, 1), msg(2, 1)] });
     s = reduce(s, { type: "message", room_id: 1, message: msg(3, 1, "nova") });

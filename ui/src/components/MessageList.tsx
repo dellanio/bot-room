@@ -156,7 +156,7 @@ export function MessageList({ messages, notices, handles, selfId, names = {}, ha
                         {to ? <span className="msg-to">{to}</span> : null}
                       </header>
                     )}
-                    <Body text={m.text} handles={handles} />
+                    {m.retracted ? <p className="msg-text msg-retracted">{t.room.retracted}</p> : <Body text={m.text} handles={handles} />}
                   </div>
                 </article>
                 {noticesAfter(m.id, messages[idx + 1]?.id).map((n, i) => (

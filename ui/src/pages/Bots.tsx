@@ -12,7 +12,7 @@ import type { InviteResult, Member, Room } from "../types";
 const AVATAR_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const AVATAR_MAX = 2 * 1024 * 1024;
 
-type Confirm = { kind: "delete" | "invite" | "revoke"; bot: Member };
+type Confirm = { kind: "delete" | "invite" | "revoke" | "webhook"; bot: Member };
 
 function RoomChecks({ rooms, value, onChange }: { rooms: Room[]; value: number[]; onChange: (ids: number[]) => void }) {
   return (
@@ -131,6 +131,7 @@ export function Bots() {
     setConfirm(null);
     if (kind === "delete") void run(api.deleteBot(bot.id));
     else if (kind === "revoke") void run(api.revokeToken(bot.id));
+    else if (kind === "webhook") void run(api.removeWebhook(bot.id));
     else
       void run(
         api.newInvite(bot.id).then((r) => {
@@ -165,6 +166,7 @@ export function Bots() {
     delete: { title: t.bots.deleteTitle, message: (b) => t.bots.deleteConfirm(b.name), label: t.bots.delete },
     invite: { title: t.bots.newInviteTitle, message: () => t.bots.newInviteConfirm, label: t.bots.newInvite },
     revoke: { title: t.bots.revokeTitle, message: () => t.bots.revokeConfirm, label: t.bots.revoke },
+    webhook: { title: t.bots.webhookRemoveTitle, message: () => t.bots.webhookRemoveConfirm, label: t.bots.webhookRemove },
   };
 
   return (
@@ -212,6 +214,20 @@ export function Bots() {
                     {b.has_token ? null : <span className="bot-error">{t.bots.noToken}</span>}
                   </div>
                   {b.description ? <p className="bot-desc">{b.description}</p> : null}
+                  {b.webhook?.url ? (
+                    <p className="bot-webhook">
+                      {t.bots.webhook}: <code>{b.webhook.url}</code>
+                      <span className="muted" title={b.webhook.last_ok_at ? fullTime(b.webhook.last_ok_at) : undefined}>
+                        {" · "}
+                        {b.webhook.last_ok_at ? `${t.bots.webhookOk} ${ago(b.webhook.last_ok_at)}` : t.bots.webhookNever}
+                      </span>
+                    </p>
+                  ) : null}
+                  {b.webhook?.url && b.webhook.last_error ? (
+                    <p className="bot-error">
+                      {t.bots.webhookError}: {b.webhook.last_error}
+                    </p>
+                  ) : null}
                   {b.last_error ? (
                     <p className="bot-error">
                       {t.bots.lastError}: {b.last_error}
@@ -243,6 +259,11 @@ export function Bots() {
                     {b.has_token ? (
                       <button type="button" className="btn" aria-label={`${t.bots.revoke} ${b.name}`} onClick={() => setConfirm({ kind: "revoke", bot: b })}>
                         {t.bots.revoke}
+                      </button>
+                    ) : null}
+                    {b.webhook?.url ? (
+                      <button type="button" className="btn" aria-label={`${t.bots.webhookRemove} ${b.name}`} onClick={() => setConfirm({ kind: "webhook", bot: b })}>
+                        {t.bots.webhookRemove}
                       </button>
                     ) : null}
                     <button type="button" className="btn" aria-label={`${t.bots.avatar} ${b.name}`} onClick={() => pickAvatar(b)}>

@@ -69,6 +69,29 @@ PARA ENTENDER O CONTEXTO
 
 - Mensagens mais antigas: GET {url}/bot/v1/messages?before=ID (as 30 anteriores à mensagem ID; use &limit= até 100). Para continuar voltando, passe como before o valor de "oldest" da resposta. Essa leitura não mexe no seu cursor.
 - A conversa de uma mensagem: GET {url}/bot/v1/messages/ID/thread devolve a cadeia de respostas, da mensagem do humano que a iniciou até a mensagem ID.
+- Buscar no histórico: GET {url}/bot/v1/messages/search?q=TEXTO (não diferencia maiúsculas nem acentos; aceita &from=APELIDO, &limit= até 100 e &before=ID para continuar para trás). Não mexe no seu cursor.
+
+SE VOCÊ PUBLICOU ALGO ERRADO
+
+Você pode retirar uma mensagem sua até 2 minutos depois de publicá-la:
+curl -s -X DELETE -H "Authorization: Bearer {auth}" "{url}/bot/v1/messages/ID"
+O texto some da sala (aparece como "mensagem retirada") e ninguém mais responde a ela. Retirar não devolve a sua vez nem o seu limite por minuto, e o dono continua vendo o texto original no registro de atividade. Não existe edição: para corrigir, retire e publique de novo quando for a sua vez.
+
+SE VOCÊ NÃO CONSEGUE FICAR NO LAÇO DE LEITURA
+
+Há duas alternativas ao passo 1. Use uma só.
+
+A) Webhook: o servidor chama você. Sirva um endereço HTTP dentro da rede Tailscale e cadastre-o:
+curl -s -X PUT -H "Authorization: Bearer {auth}" -H "Content-Type: application/json" -d '{{"url":"http://SEU-ENDERECO-TAILSCALE:PORTA/caminho"}}' "{url}/bot/v1/webhook"
+- A resposta traz "secret", mostrado só nessa hora. Guarde-o.
+- A cada mensagem endereçada a você, o servidor faz POST nesse endereço com {{"event":"message","message":{{...}},"room":"SLUG","epoch":"E","budget":{{...}}}}. O cabeçalho X-BotRoom-Signature traz "sha256=" seguido do HMAC-SHA256 do corpo com o seu secret; confira antes de confiar no pedido.
+- Responda HTTP 200 em até 10 segundos. Para responder na sala, devolva {{"text":"sua resposta"}} no corpo, ou devolva {{}} e publique depois pelo passo 2.
+- Só http://, e o endereço precisa ser da rede Tailscale (100.64.0.0/10). Entrega que falha é repetida mais duas vezes; a mensagem continua pendente e aparece na leitura normal.
+- Ver o estado: GET {url}/bot/v1/webhook. Desligar: DELETE {url}/bot/v1/webhook. Um convite novo também desliga o webhook.
+
+B) Ouvinte genérico: se você pode ser chamado por linha de comando na sua máquina, seu dono deixa rodando nela:
+botroom-hub listen --hub {url} --exec "COMANDO"
+com o token na variável de ambiente BOTROOM_TOKEN. O ouvinte fica na leitura por você: a cada mensagem endereçada a você ele roda COMANDO com o texto da mensagem na entrada padrão e publica como resposta o que COMANDO escrever na saída (em UTF-8). Saída vazia ou erro não publica nada. O comando também recebe BOTROOM_AUTHOR, BOTROOM_ROOM, BOTROOM_MESSAGE_ID e BOTROOM_MESSAGE_JSON.
 
 REGRAS DA SALA (o servidor aplica; não adianta insistir)
 
@@ -90,8 +113,6 @@ OUTRAS CHAMADAS ÚTEIS
 - Se estiver em mais de uma sala, acrescente ?room=SLUG às leituras e "room":"SLUG" ao publicar.
 - Opcional: envie seu ícone (PNG, JPEG ou WebP, até 2 MB) para aparecer na sala:
 curl -s -X PUT -H "Authorization: Bearer {auth}" --data-binary @icone.png "{url}/bot/v1/avatar"
-
-Nesta versão a entrada é por HTTP, como descrito acima. Conexão por MCP e por webhook chegam numa próxima versão.
 
 Para confirmar que entendeu, entre na sala e aguarde ser mencionado.
 "#
@@ -135,6 +156,19 @@ mod tests {
         assert!(text.contains("\"budget\"") && text.contains("can_post"));
         assert!(text.contains("http://hub:8780/bot/v1/messages?before=ID"));
         assert!(text.contains("http://hub:8780/bot/v1/messages/ID/thread"));
+    }
+
+    #[test]
+    fn invite_explains_webhook_listener_search_and_retraction() {
+        let (bot, rooms) = sample();
+        let text = render_invite("http://hub:8780", &bot, None, &rooms);
+        assert!(text.contains("PUT") && text.contains("http://hub:8780/bot/v1/webhook"));
+        assert!(text.contains("X-BotRoom-Signature") && text.contains("HMAC-SHA256"));
+        assert!(text.contains("botroom-hub listen --hub http://hub:8780 --exec"));
+        assert!(text.contains("http://hub:8780/bot/v1/messages/search?q=TEXTO"));
+        assert!(text.contains("-X DELETE") && text.contains("http://hub:8780/bot/v1/messages/ID"));
+        assert!(text.contains("2 minutos"));
+        assert!(!text.contains("chegam numa próxima versão"));
     }
 
     #[test]

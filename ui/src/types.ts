@@ -23,6 +23,8 @@ export interface Member {
   status: MemberStatus;
   /** Só vem na lista de bots. */
   rooms?: number[];
+  /** Só vem na lista de bots: endereço que o hub chama e o resultado da última entrega. */
+  webhook?: { url: string | null; last_ok_at: number | null; last_error: string | null };
 }
 
 export interface Author {
@@ -46,6 +48,8 @@ export interface Message {
   reply_to: number | null;
   depth: number;
   created_at: number;
+  /** O autor retirou a mensagem; o texto vem vazio. */
+  retracted?: boolean;
 }
 
 export interface RoomSettings {

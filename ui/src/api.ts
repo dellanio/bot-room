@@ -67,6 +67,7 @@ export const api = {
   deleteBot: (id: number) => call<void>("DELETE", `/api/v1/bots/${id}`),
   newInvite: (id: number) => call<InviteResult>("POST", `/api/v1/bots/${id}/token`),
   revokeToken: (id: number) => call<void>("DELETE", `/api/v1/bots/${id}/token`),
+  removeWebhook: (id: number) => call<Member>("DELETE", `/api/v1/bots/${id}/webhook`),
   setAvatar: (memberId: number, file: Blob) => call<Member>("PUT", `/api/v1/members/${memberId}/avatar`, file),
   clearAvatar: (memberId: number) => call<Member>("DELETE", `/api/v1/members/${memberId}/avatar`),
 

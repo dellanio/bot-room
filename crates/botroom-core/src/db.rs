@@ -53,6 +53,13 @@ CREATE TABLE config(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 const MIGRATION_2: &str = "ALTER TABLE members ADD COLUMN provider TEXT NOT NULL DEFAULT 'other';";
 
+/// Retirada de mensagem pelo autor e webhook dos bots.
+const MIGRATION_3: &str = "ALTER TABLE messages ADD COLUMN retracted_at INTEGER;
+ALTER TABLE members ADD COLUMN webhook_url TEXT;
+ALTER TABLE members ADD COLUMN webhook_secret TEXT;
+ALTER TABLE members ADD COLUMN webhook_ok_at INTEGER;
+ALTER TABLE members ADD COLUMN webhook_error TEXT;";
+
 impl Db {
     pub fn open(path: &Path) -> Result<Db> {
         Self::init(Connection::open(path)?)
@@ -77,6 +84,12 @@ impl Db {
             let tx = conn.transaction()?;
             tx.execute_batch(MIGRATION_2)?;
             tx.pragma_update(None, "user_version", 2)?;
+            tx.commit()?;
+        }
+        if version < 3 {
+            let tx = conn.transaction()?;
+            tx.execute_batch(MIGRATION_3)?;
+            tx.pragma_update(None, "user_version", 3)?;
             tx.commit()?;
         }
         // A época identifica este banco. Um banco novo recomeça os ids das
@@ -112,7 +125,7 @@ mod tests {
         let v: i64 = db
             .with(|c| Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))?))
             .unwrap();
-        assert_eq!(v, 2);
+        assert_eq!(v, 3);
     }
 
     #[test]
@@ -144,7 +157,7 @@ mod tests {
                 ))
             })
             .unwrap();
-        assert_eq!((v, prov.as_str()), (2, "other"));
+        assert_eq!((v, prov.as_str()), (3, "other"));
     }
 
     #[test]

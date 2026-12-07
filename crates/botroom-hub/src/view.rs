@@ -65,6 +65,7 @@ pub fn message_json(state: &AppState, m: &botroom_core::Message) -> crate::error
         "reply_to": m.reply_to,
         "depth": m.depth,
         "created_at": m.created_at,
+        "retracted": m.retracted_at.is_some(),
     }))
 }
 

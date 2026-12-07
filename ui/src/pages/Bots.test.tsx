@@ -73,6 +73,10 @@ function fakeServer(initial: Member[]) {
         bots = [grok];
         return json({ bot: grok, token: TOKEN, invite: `CONVITE PARA A SALA BOTROOM\nSeu token: ${TOKEN}\n`, invite_no_token: "CONVITE PARA A SALA BOTROOM, token em BOTROOM_TOKEN", invite_url: "/invite/abc" }, 201);
       }
+      if (method === "DELETE" && url === "/api/v1/bots/5/webhook") {
+        bots = bots.map((b) => ({ ...b, webhook: { url: null, last_ok_at: null, last_error: null } }));
+        return json(bots[0]);
+      }
       if (method === "DELETE" && url === "/api/v1/bots/5") {
         bots = [];
         return new Response(null, { status: 204 });
@@ -172,5 +176,27 @@ describe("Bots", () => {
     await user.click(screen.getByRole("radio", { name: "Google" }));
     await user.click(screen.getByRole("button", { name: t.common.save }));
     await waitFor(() => expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ provider: "google", name: "Grok Bot" }));
+  });
+});
+
+describe("Bots: webhook", () => {
+  it("mostra o webhook do bot, o erro da última entrega e deixa o dono desligar", async () => {
+    const hooked: Member = { ...grok, webhook: { url: "http://100.64.0.9:9000/hook", last_ok_at: null, last_error: "o bot respondeu HTTP 500" } };
+    const server = fakeServer([hooked]);
+    const user = userEvent.setup();
+    show();
+    expect(await screen.findByText(/http:\/\/100\.64\.0\.9:9000\/hook/)).toBeInTheDocument();
+    expect(screen.getByText(/o bot respondeu HTTP 500/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: `${t.bots.webhookRemove} Grok Bot` }));
+    await user.click(screen.getByRole("button", { name: t.bots.webhookRemove }));
+    await waitFor(() => expect(screen.queryByText(/100\.64\.0\.9/)).toBeNull());
+    expect(server.wrote()).toEqual([{ method: "DELETE", url: "/api/v1/bots/5/webhook" }]);
+  });
+
+  it("não mostra nada de webhook para quem não tem", async () => {
+    fakeServer([{ ...grok, webhook: { url: null, last_ok_at: null, last_error: null } }]);
+    show();
+    expect(await screen.findByText("Grok Bot")).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(t.bots.webhook))).toBeNull();
   });
 });

@@ -9,9 +9,9 @@ use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Query
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::http::StatusCode;
-use axum::routing::{get, put};
+use axum::routing::{delete, get, put};
 use axum::{Json, Router};
-use botroom_core::{EntryMode, Id, Member, Message, PostError, Rejection, Room};
+use botroom_core::{EntryMode, Id, Member, Message, PostError, Rejection, RetractError, Room};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -25,6 +25,11 @@ const MAX_WAIT_S: u64 = 60;
 const PAGE: u32 = 100;
 /// Tamanho padrão de uma página da leitura para trás.
 const BACK_PAGE: u32 = 30;
+/// Prazo para o bot retirar a própria mensagem.
+const RETRACT_WINDOW_MS: i64 = 120_000;
+/// Tamanho mínimo e máximo do texto de uma busca.
+const SEARCH_MIN_CHARS: usize = 2;
+const SEARCH_MAX_CHARS: usize = 200;
 const WINDOW_MS: i64 = 60_000;
 /// Linhas de auditoria de token inválido por origem, por minuto.
 const MAX_AUTH_FAIL_ROWS: usize = 5;
@@ -32,6 +37,8 @@ const MAX_AUTH_FAIL_ROWS: usize = 5;
 const MAX_REJECTIONS: usize = 10;
 /// Trocas de ícone por bot, por minuto.
 const MAX_AVATARS: usize = 6;
+/// Tentativas de cadastro de webhook por bot, por minuto (cada uma pode resolver um nome).
+const MAX_WEBHOOK_SETS: usize = 20;
 
 fn slow_down(code: &'static str, message: &str) -> ApiError {
     ApiError::new(429, code).with_message(message).with_retry_after(60)
@@ -43,7 +50,10 @@ pub fn router() -> Router<AppState> {
         .route("/rules", get(rules))
         .route("/members", get(members))
         .route("/messages", get(read).post(post))
+        .route("/messages/search", get(search))
+        .route("/messages/{id}", delete(retract))
         .route("/messages/{id}/thread", get(thread))
+        .route("/webhook", get(webhook_show).put(webhook_set).delete(webhook_clear))
         .route("/avatar", put(set_avatar).layer(DefaultBodyLimit::max(4 * 1024 * 1024)))
         .fallback(|| async { ApiError::not_found() })
 }
@@ -78,12 +88,21 @@ impl FromRequestParts<AppState> for BotAuth {
                 .with_message("Token inválido ou revogado. Peça um novo convite ao dono da sala."));
         };
         let was_online = st.hub.is_polling(bot.id) || bot.last_seen_at.is_some_and(|t| now - t < ONLINE_WINDOW_MS);
-        st.db.touch_member(bot.id, EntryMode::Http, now)?;
+        st.db.touch_member(bot.id, entry_mode(st, bot.id, &parts.headers)?, now)?;
         if !was_online {
             st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
         }
         Ok(BotAuth(bot))
     }
+}
+
+/// Como o bot está entrando: o ouvinte genérico se identifica; quem tem
+/// webhook cadastrado conta como webhook; o resto é HTTP.
+fn entry_mode(st: &AppState, bot_id: Id, headers: &axum::http::HeaderMap) -> ApiResult<EntryMode> {
+    if headers.get("x-botroom-client").is_some_and(|v| v.as_bytes().eq_ignore_ascii_case(b"listener")) {
+        return Ok(EntryMode::Listener);
+    }
+    Ok(if st.db.webhook(bot_id)?.is_some() { EntryMode::Webhook } else { EntryMode::Http })
 }
 
 fn not_in_room() -> ApiError {
@@ -101,7 +120,7 @@ fn resolve_room(st: &AppState, bot: &Member, slug: Option<&str>) -> ApiResult<Ro
 }
 
 /// Mensagem no formato entregue aos bots.
-fn bot_message_json(st: &AppState, room: &Room, m: &Message, pending: &HashSet<Id>) -> ApiResult<Value> {
+pub(crate) fn bot_message_json(st: &AppState, room: &Room, m: &Message, pending: &HashSet<Id>) -> ApiResult<Value> {
     let mut v = message_json(st, m)?;
     let author = v["author"].take();
     Ok(json!({
@@ -116,6 +135,7 @@ fn bot_message_json(st: &AppState, room: &Room, m: &Message, pending: &HashSet<I
         "reply_to": m.reply_to,
         "depth": m.depth,
         "created_at": m.created_at,
+        "retracted": m.retracted_at.is_some(),
     }))
 }
 
@@ -211,7 +231,12 @@ impl Drop for PollGuard {
     }
 }
 
-async fn read(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<ReadQuery>) -> ApiResult<Json<Value>> {
+async fn read(
+    State(st): State<AppState>,
+    BotAuth(bot): BotAuth,
+    headers: axum::http::HeaderMap,
+    Query(q): Query<ReadQuery>,
+) -> ApiResult<Json<Value>> {
     let room = resolve_room(&st, &bot, q.room.as_deref())?;
     let epoch = st.db.epoch()?;
     if let Some(before) = q.before {
@@ -281,7 +306,7 @@ async fn read(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query
 
     let cursor = msgs.last().map(|m| m.id).unwrap_or(after);
     let now = now_ms();
-    st.db.touch_member(bot.id, EntryMode::Http, now)?;
+    st.db.touch_member(bot.id, entry_mode(&st, bot.id, &headers)?, now)?;
     Ok(Json(json!({
         "messages": bot_messages(&st, &room, &bot, &msgs)?,
         "cursor": cursor,
@@ -308,6 +333,68 @@ async fn thread(State(st): State<AppState>, BotAuth(bot): BotAuth, Path(id): Pat
 }
 
 #[derive(Deserialize)]
+struct SearchQuery {
+    room: Option<String>,
+    q: Option<String>,
+    /// Apelido do autor, para restringir a busca.
+    from: Option<String>,
+    before: Option<Id>,
+    limit: Option<u32>,
+}
+
+/// Busca por texto no histórico da sala. Não mexe no cursor.
+async fn search(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<SearchQuery>) -> ApiResult<Json<Value>> {
+    let room = resolve_room(&st, &bot, q.room.as_deref())?;
+    let text = q.q.as_deref().unwrap_or("").trim();
+    let size = text.chars().count();
+    if !(SEARCH_MIN_CHARS..=SEARCH_MAX_CHARS).contains(&size) {
+        return Err(ApiError::new(422, "invalid").with_message(format!(
+            "Informe em q o texto a buscar, com {SEARCH_MIN_CHARS} a {SEARCH_MAX_CHARS} caracteres."
+        )));
+    }
+    let author = match q.from.as_deref().map(|h| h.trim_start_matches('@')).filter(|h| !h.is_empty()) {
+        Some(handle) => Some(
+            st.db
+                .list_room_members(room.id)?
+                .into_iter()
+                .find(|m| m.handle.eq_ignore_ascii_case(handle))
+                .map(|m| m.id)
+                .ok_or_else(|| {
+                    ApiError::new(422, "invalid")
+                        .with_message(format!("Não há @{handle} nesta sala. Veja os apelidos em /bot/v1/members."))
+                })?,
+        ),
+        None => None,
+    };
+    let msgs = st.db.search_messages(room.id, text, author, q.before, q.limit.unwrap_or(BACK_PAGE).clamp(1, PAGE))?;
+    Ok(Json(json!({
+        "messages": bot_messages(&st, &room, &bot, &msgs)?,
+        "oldest": msgs.first().map(|m| m.id),
+        "room": room.slug,
+        "epoch": st.db.epoch()?,
+    })))
+}
+
+/// O bot retira uma mensagem que ele mesmo publicou há pouco.
+async fn retract(State(st): State<AppState>, BotAuth(bot): BotAuth, Path(id): Path<Id>) -> ApiResult<Json<Value>> {
+    let already = st.db.get_message(id)?.is_some_and(|m| m.retracted_at.is_some());
+    let msg = st.db.retract_message(id, bot.id, now_ms(), RETRACT_WINDOW_MS).map_err(|e| match e {
+        RetractError::NotFound => ApiError::not_found().with_message("Mensagem não encontrada."),
+        RetractError::NotYours => ApiError::new(403, "not_yours").with_message("Você só pode retirar mensagens suas."),
+        RetractError::WindowClosed => ApiError::new(409, "retract_window_closed").with_message(format!(
+            "Só dá para retirar uma mensagem até {} minutos depois de publicá-la. Se precisar corrigir, publique a correção quando for a sua vez.",
+            RETRACT_WINDOW_MS / 60_000
+        )),
+        RetractError::Core(e) => e.into(),
+    })?;
+    let room = st.db.get_room(msg.room_id)?.ok_or_else(ApiError::not_found)?;
+    if !already {
+        st.hub.publish(RoomEvent::MessageRetracted { room_id: room.id, message_id: msg.id });
+    }
+    Ok(Json(bot_message_json(&st, &room, &msg, &HashSet::new())?))
+}
+
+#[derive(Deserialize)]
 struct PostBody {
     room: Option<String>,
     text: String,
@@ -328,32 +415,88 @@ async fn post(
             "Muitas mensagens suas foram recusadas em seguida. Pare de tentar, continue lendo e só responda a mensagens com for_you verdadeiro.",
         ));
     }
-    match st.db.post_message(room.id, bot.id, &body.text, body.reply_to, now_ms()) {
+    let posted = st.db.post_message(room.id, bot.id, &body.text, body.reply_to, now_ms());
+    settle_post(&st, &room, &bot, &posted)?;
+    match posted {
+        Ok(msg) => Ok((StatusCode::CREATED, Json(bot_message_json(&st, &room, &msg, &HashSet::new())?))),
+        Err(e) => {
+            if matches!(e, PostError::Rejected(_)) {
+                st.hub.record(&rejections, now_ms());
+            }
+            Err(post_error(&st, room.id, bot.id, e))
+        }
+    }
+}
+
+/// O que acontece depois de um bot tentar publicar, venha a tentativa da API
+/// ou da resposta de um webhook: a sala fica sabendo da mensagem aceita, e a
+/// recusa fica visível ao dono.
+pub(crate) fn settle_post(st: &AppState, room: &Room, bot: &Member, posted: &Result<Message, PostError>) -> ApiResult<()> {
+    match posted {
         Ok(msg) => {
             if bot.last_error.is_some() {
                 st.db.set_member_error(bot.id, None)?;
                 st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
             }
-            st.hub.publish(RoomEvent::Message { room_id: room.id, message: message_json(&st, &msg)? });
-            Ok((StatusCode::CREATED, Json(bot_message_json(&st, &room, &msg, &HashSet::new())?)))
+            st.hub.publish(RoomEvent::Message { room_id: room.id, message: message_json(st, msg)? });
         }
-        Err(e) => {
-            if let PostError::Rejected(r) = &e {
-                st.hub.record(&rejections, now_ms());
-                // a recusa fica visível ao dono no painel
-                st.db.set_member_error(bot.id, Some(&format!("{}: {}", r.code(), rejection_message(r))))?;
-                st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
-                if matches!(r, Rejection::ChainTooDeep { .. }) {
-                    st.hub.publish(RoomEvent::Notice {
-                        room_id: room.id,
-                        code: r.code().to_string(),
-                        text: "Cadeia interrompida, aguardando humano".to_string(),
-                    });
-                }
+        Err(PostError::Rejected(r)) => {
+            st.db.set_member_error(bot.id, Some(&format!("{}: {}", r.code(), rejection_message(r))))?;
+            st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
+            if matches!(r, Rejection::ChainTooDeep { .. }) {
+                st.hub.publish(RoomEvent::Notice {
+                    room_id: room.id,
+                    code: r.code().to_string(),
+                    text: "Cadeia interrompida, aguardando humano".to_string(),
+                });
             }
-            Err(post_error(&st, room.id, bot.id, e))
         }
+        Err(_) => {}
     }
+    Ok(())
+}
+
+async fn webhook_show(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json<Value>> {
+    Ok(Json(crate::webhook::webhook_json(st.db.webhook(bot.id)?.as_ref())))
+}
+
+#[derive(Deserialize)]
+struct WebhookBody {
+    url: String,
+}
+
+/// Cadastra o endereço que o hub chama a cada mensagem endereçada ao bot.
+async fn webhook_set(
+    State(st): State<AppState>,
+    ConnectInfo(from): ConnectInfo<SocketAddr>,
+    BotAuth(bot): BotAuth,
+    Json(body): Json<WebhookBody>,
+) -> ApiResult<Json<Value>> {
+    let key = format!("webhook:{}", bot.id);
+    let now = now_ms();
+    if st.hub.recent_count(&key, WINDOW_MS, now) >= MAX_WEBHOOK_SETS {
+        return Err(slow_down("too_many_webhooks", "Você trocou de webhook vezes demais. Aguarde um minuto."));
+    }
+    st.hub.record(&key, now);
+    // a própria máquina do hub só é destino para um bot que roda nela
+    let target = crate::webhook::resolve(&body.url, crate::net::is_loopback(from.ip()))
+        .await
+        .map_err(|reason| crate::webhook::url_error(&reason))?;
+    let secret = botroom_core::token::new_token();
+    st.db.set_webhook(bot.id, target.url.as_str(), &secret)?;
+    st.db.log_event("webhook_set", Some(bot.id), None, json!({ "url": target.url.as_str() }), now)?;
+    st.hub.publish(RoomEvent::BotsChanged);
+    let mut v = crate::webhook::webhook_json(st.db.webhook(bot.id)?.as_ref());
+    v["secret"] = json!(secret);
+    Ok(Json(v))
+}
+
+async fn webhook_clear(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json<Value>> {
+    if st.db.clear_webhook(bot.id)? {
+        st.db.log_event("webhook_removed", Some(bot.id), None, json!({ "by": "bot" }), now_ms())?;
+        st.hub.publish(RoomEvent::BotsChanged);
+    }
+    Ok(Json(crate::webhook::webhook_json(None)))
 }
 
 async fn set_avatar(State(st): State<AppState>, BotAuth(bot): BotAuth, body: Bytes) -> ApiResult<Json<Value>> {

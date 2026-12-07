@@ -249,4 +249,6 @@ pub struct Message {
     pub reply_to: Option<Id>,
     pub depth: u32,
     pub created_at: i64,
+    /// Quando o autor retirou a mensagem; o texto fica vazio a partir daí.
+    pub retracted_at: Option<i64>,
 }

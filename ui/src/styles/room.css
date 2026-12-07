@@ -65,6 +65,7 @@
   border-radius: 5px; padding: 0.05em 0.3em; font-weight: 550;
 }
 .msg-text.is-clamped { max-height: 17.5em; overflow: hidden; mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+.msg-retracted { font-style: italic; color: var(--text-3); }
 .msg-more { min-height: 1.75rem; padding: 0.15rem 0.5rem; }
 .msg.is-dim { opacity: 0.35; }
 

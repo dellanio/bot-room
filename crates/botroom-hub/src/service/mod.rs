@@ -184,6 +184,7 @@ pub fn http_ok(addr: SocketAddr, path: &str, timeout: std::time::Duration) -> bo
 pub async fn run_hub(cfg: Config, shutdown: impl Future<Output = ()> + Send + 'static) -> anyhow::Result<()> {
     let state = AppState::open(cfg.clone())?;
     let app = crate::build_app(state.clone());
+    crate::webhook::start(state.clone());
     // escuta em todas as interfaces; o filtro de origem decide quem entra
     let listener = tokio::net::TcpListener::from_std(crate::net::bind_hub(cfg.port)?)?;
     if let Err(e) = (HubFile { port: cfg.port }).save(&cfg.data_dir) {

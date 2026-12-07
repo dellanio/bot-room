@@ -13,6 +13,9 @@ function detailText(e: AuditEvent): string {
   const parts: string[] = [];
   if (typeof d.code === "string") parts.push(t.rejections[d.code] ?? d.code);
   if (typeof d.excerpt === "string" && d.excerpt) parts.push(`“${d.excerpt}”`);
+  if (typeof d.text === "string" && d.text) parts.push(`“${d.text}”`);
+  if (typeof d.url === "string") parts.push(d.url);
+  if (typeof d.reason === "string") parts.push(d.reason);
   if (typeof d.handle === "string") parts.push(`@${d.handle}`);
   if (typeof d.name === "string") parts.push(d.name);
   if (typeof d.limit === "number") parts.push(`${t.settings.limitWord} ${d.limit}`);
