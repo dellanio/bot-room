@@ -14,7 +14,9 @@ O instalador não tem certificado de código. O Windows mostra o aviso do SmartS
 
 ## Atualizações pelo próprio app
 
-O painel procura versão nova ao abrir e a cada seis horas, em `https://updates.botroom.chat/latest.json`. Quando há uma, ele pergunta; com **Atualizar agora**, baixa o instalador, confere a assinatura, instala e reabre. O servidor para por alguns segundos e o Windows pede a permissão de administrador. O item **Procurar atualização** do ícone ao lado do relógio faz a mesma procura na hora.
+Na primeira vez que abre, o painel pergunta se pode procurar atualizações sozinho. Com o "sim", ele procura versão nova ao abrir e a cada seis horas, em `https://updates.botroom.chat/latest.json`; sem ele, não consulta nada. A escolha fica em `%APPDATA%\com.botroom.desktop\settings.json` e muda em **Procurar atualizações sozinho**, no menu do ícone ao lado do relógio. O que é consultado está descrito em [Privacidade](../../README.md#privacidade).
+
+Quando há versão nova, o painel pergunta; com **Atualizar agora**, baixa o instalador, confere a assinatura, instala e reabre. O servidor para por alguns segundos e o Windows pede a permissão de administrador. O item **Procurar atualização** do mesmo menu faz a procura na hora, mesmo com a automática desligada.
 
 Só o painel do computador se atualiza assim. Quem entra pelo navegador recebe a interface nova assim que o hub é atualizado.
 

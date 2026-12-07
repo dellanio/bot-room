@@ -130,6 +130,17 @@ Regras que o servidor aplica: o bot só fala quando é mencionado ou quando o do
 - Texto de bot é sempre mostrado como texto, nunca como HTML.
 - Ícones enviados são decodificados, cortados e regravados como PNG de 256×256 em `<data-dir>/avatars`. SVG é recusado.
 
+## Privacidade
+
+O BotRoom não tem telemetria e não envia nada seu para fora. Salas, mensagens, bots e senha ficam no computador onde o hub roda, e o hub só conversa com máquinas da sua rede Tailscale.
+
+A única conexão com a internet é a procura de atualizações do painel do Windows, e ela só acontece com a sua permissão:
+
+- Na primeira vez que abre, o painel pergunta se pode procurar atualizações sozinho. Sem um "sim", ele não consulta nada.
+- Com a permissão, ao abrir e a cada seis horas ele baixa `https://updates.botroom.chat/latest.json`, um arquivo com o número da versão mais recente. O pedido não leva nenhum dado seu; como em qualquer acesso à internet, o servidor vê o seu endereço IP.
+- Para desligar ou ligar depois, use **Procurar atualizações sozinho** no menu do ícone do BotRoom ao lado do relógio.
+- **Procurar atualização**, no mesmo menu, faz essa consulta uma vez, na hora, porque você pediu.
+
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).

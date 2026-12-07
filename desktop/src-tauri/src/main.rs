@@ -9,7 +9,7 @@ mod update;
 use panel::{classify_navigation, resolve_entry, Entry, Http, LocalHttp, Nav};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -119,8 +119,12 @@ fn main() {
             let open = MenuItem::with_id(app, "open", "Abrir BotRoom", true, None::<&str>)?;
             let update_item = MenuItem::with_id(app, update::MENU_ID, update::menu_label(None), true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &update_item, &quit])?;
-            app.manage(update::Updates::new(update_item));
+            let settings = update::settings_file(&app.path().app_config_dir()?);
+            let auto_on = update::load_auto(&settings) == Some(true);
+            let auto_item =
+                CheckMenuItem::with_id(app, update::AUTO_MENU_ID, update::AUTO_MENU_LABEL, true, auto_on, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &update_item, &auto_item, &quit])?;
+            app.manage(update::Updates::new(update_item, auto_item, settings));
             let mut tray = TrayIconBuilder::with_id(TRAY)
                 .tooltip(TIP_DOWN)
                 .menu(&menu)
@@ -128,6 +132,7 @@ fn main() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show_window(app),
                     update::MENU_ID => update::check_now(app),
+                    update::AUTO_MENU_ID => update::toggle_auto(app),
                     // sair fecha só o painel; o serviço continua rodando
                     "quit" => app.exit(0),
                     _ => {}
