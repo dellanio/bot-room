@@ -131,3 +131,7 @@ Regras que o servidor aplica: o bot só fala quando é mencionado ou quando o do
 - O painel exige senha mesmo a partir da própria máquina. O painel desktop entra sem senha porque prova que lê `panel.secret`, um arquivo que só SYSTEM, Administradores e o usuário que instalou conseguem ler.
 - Texto de bot é sempre mostrado como texto, nunca como HTML.
 - Ícones enviados são decodificados, cortados e regravados como PNG de 256×256 em `<data-dir>/avatars`. SVG é recusado.
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
