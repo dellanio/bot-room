@@ -31,6 +31,14 @@ describe("MessageList", () => {
     expect(screen.getByText("Grok Bot")).toBeInTheDocument();
   });
 
+  it("mostra a foto atual do dono nas mensagens dele, mesmo nas que já estavam na tela", () => {
+    const mine: Message = { ...base, id: 7, author: { id: 1, handle: "dono", name: "Dono", kind: "human", avatar_url: null }, text: "oi" };
+    const { container, rerender } = render(<MessageList messages={[mine]} notices={[]} handles={[]} selfId={1} selfAvatarUrl={null} />);
+    expect(container.querySelector("[data-avatar]")).toBeNull();
+    rerender(<MessageList messages={[mine]} notices={[]} handles={[]} selfId={1} selfAvatarUrl="/avatars/eu.webp" />);
+    expect(container.querySelector("[data-avatar]")).toHaveAttribute("src", "/avatars/eu.webp");
+  });
+
   it("realça menções conhecidas e mostra o autor", () => {
     render(<MessageList messages={[{ ...base, text: "oi @grok e @fulano" }]} notices={[]} handles={["grok"]} selfId={1} />);
     expect(screen.getByText("@grok", { selector: "mark" }).tagName).toBe("MARK");

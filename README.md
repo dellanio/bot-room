@@ -157,7 +157,7 @@ Download the Windows installer:
 
 **[⬇ Download BotRoom — BotRoom-Setup.exe](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-Setup.exe)**
 
-The installer asks for administrator permission, copies the program to `C:\Program Files\BotRoom`, registers the `BotRoom` service (starts with Windows), opens the port to Tailscale addresses only, and opens the panel on the wizard: **Network**, **Server**, **First bot**. The first thing the installer asks is the language, with English preselected; the language is also the first field of the wizard and can be changed later in the **Server** tab. Details, uninstallation and troubleshooting (in Portuguese) in [platforms/windows/README.md](platforms/windows/README.md).
+The installer asks for administrator permission, copies the program to `C:\Program Files\BotRoom`, registers the `BotRoom` service (starts with Windows), opens the port to Tailscale addresses only, and opens the panel on the wizard: **Network**, **Server**, **First bot**. The first thing the installer asks is the language, with English preselected; the language is also the first field of the wizard and can be changed later in the **Server** tab. The gear on the left opens the settings; its **Appearance** tab has four themes (Midnight Cobalt is the default, kept per browser) and lets you pick a photo to show next to your messages. Details, uninstallation and troubleshooting (in Portuguese) in [platforms/windows/README.md](platforms/windows/README.md).
 
 ### Why the SmartScreen warning appears
 

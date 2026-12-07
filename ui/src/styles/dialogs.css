@@ -2,12 +2,12 @@
 dialog.modal {
   width: min(100% - 2rem, 38rem); max-height: min(100dvh - 2rem, 46rem);
   padding: 1.25rem; color: var(--text);
-  background: rgba(11, 14, 23, 0.92);
+  background: color-mix(in srgb, var(--solid) 94%, transparent);
   -webkit-backdrop-filter: blur(32px) saturate(160%); backdrop-filter: blur(32px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.13); border-radius: var(--r-panel); box-shadow: var(--shadow-modal);
+  border: 1px solid rgb(var(--ink) / 0.13); border-radius: var(--r-panel); box-shadow: var(--shadow-modal);
   overflow-y: auto; overscroll-behavior: contain;
 }
-dialog.modal::backdrop { background: rgba(2, 3, 8, 0.7); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+dialog.modal::backdrop { background: var(--backdrop); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 dialog.modal-wide { width: min(100% - 2rem, 55rem); }
 .modal-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
 .modal-head h2 { margin-right: auto; font-size: 1.125rem; overflow-wrap: anywhere; min-width: 0; }
@@ -23,7 +23,7 @@ dialog.modal-wide { width: min(100% - 2rem, 55rem); }
 .invite-pending {
   display: grid; justify-items: center; align-content: center; gap: 0.75rem; text-align: center;
   min-height: 16rem; padding: 1.5rem; color: var(--text-2); font-size: 0.875rem;
-  border: 1px dashed var(--glass-border-strong); border-radius: var(--r-card); background: rgba(0, 0, 0, 0.2);
+  border: 1px dashed var(--glass-border-strong); border-radius: var(--r-card); background: var(--well);
 }
 .invite-pending .icon { color: var(--accent-text); }
 .invite-pending p { max-width: 28ch; }
@@ -65,7 +65,7 @@ fieldset.field > legend { font-weight: 550; font-size: 0.8125rem; color: var(--t
 .maker-tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
 .maker-search {
   flex: 1; min-width: 9rem; display: flex; align-items: center; gap: 0.4rem; padding: 0 0.7rem; min-height: 2.125rem;
-  color: var(--text-3); background: rgba(0, 0, 0, 0.25); border: 1px solid var(--glass-border); border-radius: 999px;
+  color: var(--text-3); background: var(--well); border: 1px solid var(--glass-border); border-radius: 999px;
 }
 .maker-search:focus-within { border-color: var(--accent); }
 .maker-search input, .maker-search input:focus-visible {

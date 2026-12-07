@@ -60,3 +60,25 @@ fieldset.field > legend { font-weight: 550; font-size: 0.875rem; padding: 0; mar
   .bot-actions .btn { flex: 1 1 auto; }
   .session { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* aparência: temas e foto do dono */
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.625rem; }
+.theme-option {
+  display: flex; align-items: center; gap: 0.75rem; min-height: 3.5rem; padding: 0.625rem 0.875rem;
+  background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: var(--r-card);
+  cursor: pointer; transition: border-color 140ms var(--ease), background 140ms var(--ease);
+}
+.theme-option.is-current { border-color: var(--accent); background: var(--accent-soft); }
+.theme-option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.theme-option > .icon { margin-left: auto; color: var(--accent-text); }
+.theme-name { font-weight: 600; font-size: 0.875rem; min-width: 0; }
+.theme-name small { font-weight: 400; }
+/* amostra de duas cores: metade fundo, metade acento */
+.theme-swatch {
+  flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%;
+  background: linear-gradient(135deg, var(--swatch-bg) 50%, var(--swatch-accent) 50%);
+  border: 1px solid rgb(var(--ink) / 0.25);
+}
+@media (hover: hover) and (pointer: fine) { .theme-option:not(.is-current):hover { border-color: var(--glass-border-strong); } }
+.photo-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; position: relative; }
+.photo-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }

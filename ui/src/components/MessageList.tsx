@@ -12,6 +12,8 @@ interface Props {
   /** Apelidos conhecidos na sala, para realçar menções. */
   handles: string[];
   selfId: number;
+  /** Foto atual do dono: vale também para as mensagens dele que já estavam na tela. */
+  selfAvatarUrl?: string | null;
   /** Nomes por id, para dizer a quem a mensagem foi endereçada. */
   names?: Record<number, string>;
   hasOlder?: boolean;
@@ -53,7 +55,7 @@ function Body({ text, handles }: { text: string; handles: string[] }) {
   );
 }
 
-export function MessageList({ messages, notices, handles, selfId, names = {}, hasOlder, onLoadOlder, highlight = null }: Props) {
+export function MessageList({ messages, notices, handles, selfId, selfAvatarUrl, names = {}, hasOlder, onLoadOlder, highlight = null }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const [showJump, setShowJump] = useState(false);
@@ -133,7 +135,7 @@ export function MessageList({ messages, notices, handles, selfId, names = {}, ha
                   {grouped ? (
                     <span className="msg-gutter" />
                   ) : (
-                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.avatar_url} provider={m.author.provider} />
+                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.id === selfId && selfAvatarUrl !== undefined ? selfAvatarUrl : m.author.avatar_url} provider={m.author.provider} />
                   )}
                   <div className="msg-main">
                     {grouped ? null : (

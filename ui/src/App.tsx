@@ -18,9 +18,9 @@ type Phase =
   | { kind: "login" }
   | { kind: "app"; me: Member };
 
-function Shell({ me, onAuthLost }: { me: Member; onAuthLost: () => void }) {
+function Shell({ me, onAuthLost, onMeChanged }: { me: Member; onAuthLost: () => void; onMeChanged: (me: Member) => void }) {
   const [live, dispatch] = useLive();
-  const ctx = useMemo(() => ({ live, dispatch, me, onAuthLost }), [live, dispatch, me, onAuthLost]);
+  const ctx = useMemo(() => ({ live, dispatch, me, onAuthLost, onMeChanged }), [live, dispatch, me, onAuthLost, onMeChanged]);
 
   return (
     <AppContext.Provider value={ctx}>
@@ -29,6 +29,7 @@ function Shell({ me, onAuthLost }: { me: Member; onAuthLost: () => void }) {
         <Route path="/bots" element={<Manage tab="bots" />} />
         <Route path="/config" element={<Manage tab="audit" />} />
         <Route path="/servidor" element={<Manage tab="server" />} />
+        <Route path="/aparencia" element={<Manage tab="appearance" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AppContext.Provider>
@@ -65,6 +66,7 @@ export function App() {
   }, [boot]);
 
   const onAuthLost = useCallback(() => setPhase({ kind: "login" }), []);
+  const onMeChanged = useCallback((me: Member) => setPhase({ kind: "app", me }), []);
 
   switch (phase.kind) {
     case "loading":
@@ -96,7 +98,7 @@ export function App() {
     case "app":
       return (
         <BrowserRouter>
-          <Shell me={phase.me} onAuthLost={onAuthLost} />
+          <Shell me={phase.me} onAuthLost={onAuthLost} onMeChanged={onMeChanged} />
         </BrowserRouter>
       );
   }

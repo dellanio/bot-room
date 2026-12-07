@@ -98,6 +98,31 @@ async fn concurrent_polls_are_capped() {
 }
 
 #[tokio::test]
+async fn owner_photo_shows_on_the_owner_and_on_their_messages() {
+    let (hub, owner) = spawn_with_owner().await;
+    let me = json(owner.get(hub.url("/api/v1/me")).send().await.unwrap()).await;
+    assert!(me["avatar_url"].is_null(), "{me}");
+    let id = me["id"].as_i64().unwrap();
+
+    let r = owner.put(hub.url(&format!("/api/v1/members/{id}/avatar"))).body(png(10)).send().await.unwrap();
+    assert_eq!(r.status(), 200);
+    let url = json(r).await["avatar_url"].as_str().unwrap().to_string();
+    assert!(url.starts_with("/avatars/"), "{url}");
+    assert_eq!(json(owner.get(hub.url("/api/v1/me")).send().await.unwrap()).await["avatar_url"], url);
+    assert_eq!(owner.get(hub.url(&url)).send().await.unwrap().status(), 200);
+
+    let rooms = json(owner.get(hub.url("/api/v1/rooms")).send().await.unwrap()).await;
+    let room = rooms[0]["id"].as_i64().unwrap();
+    owner.post(hub.url(&format!("/api/v1/rooms/{room}/messages"))).json(&json!({ "text": "oi" })).send().await.unwrap();
+    let hist = json(owner.get(hub.url(&format!("/api/v1/rooms/{room}/messages"))).send().await.unwrap()).await;
+    assert_eq!(hist[0]["author"]["avatar_url"], url);
+
+    // tirar a foto devolve as iniciais
+    assert_eq!(owner.delete(hub.url(&format!("/api/v1/members/{id}/avatar"))).send().await.unwrap().status(), 200);
+    assert!(json(owner.get(hub.url("/api/v1/me")).send().await.unwrap()).await["avatar_url"].is_null());
+}
+
+#[tokio::test]
 async fn rejection_spam_is_bounded() {
     let (hub, owner) = spawn_with_owner().await;
     let (_, token) = create_bot(&hub, &owner, "Grok Bot", "grok").await;

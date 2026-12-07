@@ -1,0 +1,64 @@
+// Em JavaScript de propósito: lê arquivos do disco com node:fs, e o projeto não traz os tipos do Node.
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { expect, it } from "vitest";
+
+const styles = resolve(dirname(fileURLToPath(import.meta.url)), "styles");
+const themes = readFileSync(join(styles, "themes.css"), "utf8");
+
+/** Os valores pedidos pelo dono para cada tema. */
+const SPEC = {
+  "obsidian-amber": { "--bg-app": "#0A0B0D", "--bg-panel": "rgba(20, 22, 26, 0.78)", "--text-primary": "#F3F4F6", "--accent": "#F0B938", "--accent-hover": "#F5C75B", "--accent-fg": "#0A0B0D", "--host-bubble-bg": "#F0B938", "--host-bubble-fg": "#0A0B0D", "--status-online": "#34D399" },
+  "graphite-moss": { "--bg-app": "#0B0E0D", "--bg-panel": "rgba(20, 25, 23, 0.78)", "--text-primary": "#E8E6DF", "--accent": "#8FA876", "--accent-hover": "#A1B989", "--accent-fg": "#0B0E0D", "--host-bubble-bg": "#E8E6DF", "--host-bubble-fg": "#0B0E0D", "--status-online": "#6EE7B7" },
+  "midnight-cobalt": { "--bg-app": "#090C12", "--bg-panel": "rgba(18, 24, 36, 0.78)", "--text-primary": "#F1F5F9", "--accent": "#4F8CFF", "--accent-hover": "#6BA0FF", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#3B82F6", "--host-bubble-fg": "#FFFFFF", "--status-online": "#4ADE80" },
+  "porcelain-glass": { "--bg-app": "#EEF1F5", "--bg-panel": "rgba(255, 255, 255, 0.74)", "--text-primary": "#111827", "--accent": "#0F766E", "--accent-hover": "#0D9488", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#0F766E", "--host-bubble-fg": "#FFFFFF", "--status-online": "#10B981" },
+};
+
+function block(id) {
+  const start = themes.indexOf(`[data-theme="${id}"]`);
+  expect(start, id).toBeGreaterThanOrEqual(0);
+  return themes.slice(start, themes.indexOf("}", start));
+}
+
+it("cada tema traz as cores pedidas", () => {
+  for (const [id, tokens] of Object.entries(SPEC)) {
+    const css = block(id);
+    for (const [name, value] of Object.entries(tokens)) {
+      expect(css, `${id} ${name}`).toMatch(new RegExp(`${name}:\\s*${value.replace(/[()]/g, "\\$&")};`, "i"));
+    }
+  }
+});
+
+it("sem escolha, o painel usa o Midnight Cobalt", () => {
+  expect(themes).toMatch(/:root,\s*\[data-theme="midnight-cobalt"\]/);
+});
+
+it("só o tema claro declara esquema de cores claro", () => {
+  expect(block("porcelain-glass")).toMatch(/color-scheme:\s*light/);
+  for (const id of ["obsidian-amber", "graphite-moss", "midnight-cobalt"]) expect(block(id)).not.toMatch(/color-scheme:\s*light/);
+});
+
+it("as telas não trazem mais o azul antigo nem branco fixo em fundos e bordas", () => {
+  const files = readdirSync(styles).filter((f) => f.endsWith(".css") && f !== "themes.css" && f !== "tokens.css");
+  const stray = files.flatMap((f) =>
+    readFileSync(join(styles, f), "utf8")
+      .split("\n")
+      .map((line, i) => ({ line, where: `${f}:${i + 1}` }))
+      // o brilho de cima das superfícies (inset 0 1px 0) é branco em todos os temas
+      .filter(({ line }) => /rgba\((56, 189, 248|125, 211, 252|99, 102, 241)/.test(line) || /rgba\(255, 255, 255/.test(line.replace(/inset 0 1px 0 rgba\(255, 255, 255, [\d.]+\)/g, "")))
+      .map(({ where }) => where),
+  );
+  expect(stray).toEqual([]);
+});
+
+it("um tema escolhido vence o padrão e os valores de tokens.css, que usam :root", () => {
+  // mesma força de seletor = vale o último; o claro precisa ser mais específico
+  // e o mesmo vale para os escuros diante do bloco padrão, que também usa :root
+  for (const id of ["obsidian-amber", "graphite-moss", "porcelain-glass"]) expect(themes, id).toContain(`:root[data-theme="${id}"] {`);
+});
+
+it("menção dentro da bolha do dono usa a tinta da bolha, não o acento sobre o acento", () => {
+  const room = readFileSync(join(styles, "room.css"), "utf8");
+  expect(room).toMatch(/\.msg-self \.msg-text mark\s*\{[^}]*color:\s*inherit/);
+});

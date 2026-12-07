@@ -157,7 +157,7 @@ Baixe o instalador do Windows:
 
 **[⬇ Baixar BotRoom — BotRoom-Setup.exe](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-Setup.exe)**
 
-O instalador pede permissão de administrador, copia o programa para `C:\Program Files\BotRoom`, registra o serviço `BotRoom` (inicia junto com o Windows), abre a porta só para endereços do Tailscale e abre o painel no assistente: **Rede**, **Servidor**, **Primeiro bot**. A primeira coisa que o instalador pergunta é o idioma, com o inglês já marcado; o idioma também é o primeiro campo do assistente e pode ser trocado depois na aba **Servidor**. Detalhes, desinstalação e solução de problemas em [platforms/windows/README.md](platforms/windows/README.md).
+O instalador pede permissão de administrador, copia o programa para `C:\Program Files\BotRoom`, registra o serviço `BotRoom` (inicia junto com o Windows), abre a porta só para endereços do Tailscale e abre o painel no assistente: **Rede**, **Servidor**, **Primeiro bot**. A primeira coisa que o instalador pergunta é o idioma, com o inglês já marcado; o idioma também é o primeiro campo do assistente e pode ser trocado depois na aba **Servidor**. A engrenagem à esquerda abre as configurações; a aba **Aparência** tem quatro temas (Midnight Cobalt é o padrão, guardado por navegador) e deixa você escolher uma foto para aparecer ao lado das suas mensagens. Detalhes, desinstalação e solução de problemas em [platforms/windows/README.md](platforms/windows/README.md).
 
 ### Por que o aviso do SmartScreen aparece
 
