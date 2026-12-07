@@ -3,17 +3,18 @@
 # Uso:  powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1
 #   -Version 0.3.0   muda o número da versão antes de construir
 #   -Notes "..."     texto de "O que mudou", mostrado no aviso de atualização
-#   -Publish         envia a versão para o endereço de atualizações
+#   -NotesFile x.txt o mesmo texto, lido de um arquivo
+# As versões publicadas saem do GitHub Actions (.github\workflows\release.yml),
+# que roda este mesmo script.
 param(
     [string]$Version,
     [string]$Notes = "",
-    [switch]$Publish
+    [string]$NotesFile
 )
 $ErrorActionPreference = "Stop"
 $root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $target = "x86_64-pc-windows-msvc"
-$bucket = "botroom-releases"
-$updates = "https://updates.botroom.chat"
+$releases = "https://github.com/dellanio/bot-room/releases/download"
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
 function Invoke-Step([string]$What, [scriptblock]$Do) {
@@ -36,27 +37,24 @@ try {
     $Version = $line.Match($toml).Groups[1].Value
     if (-not $Version) { throw "Não achei a versão em Cargo.toml." }
     Write-Host "==> BotRoom $Version"
+    if ($NotesFile) { $Notes = [IO.File]::ReadAllText((Resolve-Path $NotesFile)).Trim() }
 
-    if ($Publish) {
-        $live = $null
-        try { $live = (Invoke-RestMethod "$updates/latest.json" -TimeoutSec 15).version } catch { }
-        if ($live -eq $Version) { throw "A versão $Version já está publicada. Passe um número novo com -Version." }
-    }
-
-    # sem a chave o painel instalado recusaria a atualização; ela fica fora do repositório
+    # A chave que assina as atualizações fica fora do repositório: no GitHub Actions
+    # vem do segredo TAURI_SIGNING_PRIVATE_KEY; na máquina do dono, de um arquivo.
     $keyFile = if ($env:BOTROOM_UPDATER_KEY) { $env:BOTROOM_UPDATER_KEY } else { Join-Path $HOME ".botroom\updater.key" }
-    $signed = Test-Path $keyFile
-    if ($signed) {
+    if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path $keyFile)) {
         $env:TAURI_SIGNING_PRIVATE_KEY = [IO.File]::ReadAllText($keyFile).Trim()
+    }
+    $signed = [bool]$env:TAURI_SIGNING_PRIVATE_KEY
+    if ($signed) {
         if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = "" }
-    } elseif ($Publish) {
-        throw "Falta a chave de assinatura das atualizações em $keyFile. Restaure a cópia guardada; uma chave nova não serve para quem já instalou."
     } else {
         # quem só quer construir para si não precisa da chave do projeto
-        Write-Warning "Sem a chave de assinatura em ${keyFile}: o instalador sai sem os arquivos de atualização."
+        Write-Warning "Sem a chave de assinatura das atualizações: o instalador sai sem o latest.json."
         $noUpdater = Join-Path ([IO.Path]::GetTempPath()) "botroom-sem-atualizador.json"
         [IO.File]::WriteAllText($noUpdater, '{"bundle":{"createUpdaterArtifacts":false}}', $utf8)
     }
+
     Invoke-Step "Interface (ui)" {
         Push-Location ui
         try {
@@ -91,7 +89,6 @@ try {
     Copy-Item $made.FullName $setup -Force
 
     # o que o painel instalado consulta: versão, assinatura e onde baixar
-    $name = "BotRoom-$Version-setup.exe"
     $latest = Join-Path $out "latest.json"
     if ($signed) {
         $sig = "$($made.FullName).sig"
@@ -103,7 +100,7 @@ try {
             platforms = [ordered]@{
                 "windows-x86_64" = [ordered]@{
                     signature = [IO.File]::ReadAllText($sig).Trim()
-                    url       = "$updates/$name"
+                    url       = "$releases/v$Version/BotRoom-Setup.exe"
                 }
             }
         }
@@ -120,19 +117,6 @@ try {
     Write-Host "Tamanho:    $size MB"
     Write-Host "SHA-256:    $hash"
     if ($signed) { Write-Host "Aviso:      $latest" }
-
-    if ($Publish) {
-        # o instalador vai primeiro: o aviso só aponta para um arquivo que já existe
-        Invoke-Step "Publicar $name" {
-            npx --yes wrangler r2 object put "$bucket/$name" --file $setup --content-type "application/octet-stream" --cache-control "public, max-age=31536000, immutable" --remote
-        }
-        Invoke-Step "Publicar latest.json" {
-            npx --yes wrangler r2 object put "$bucket/latest.json" --file $latest --content-type "application/json" --cache-control "no-cache" --remote
-        }
-        Write-Host "Publicado:  $updates/latest.json"
-    } elseif ($signed) {
-        Write-Host "Não publicado. Para os painéis instalados receberem esta versão, rode de novo com -Publish."
-    }
 } finally {
     Pop-Location
 }

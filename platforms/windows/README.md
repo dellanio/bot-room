@@ -14,7 +14,7 @@ O instalador não tem certificado de código. O Windows mostra o aviso do SmartS
 
 ## Atualizações pelo próprio app
 
-Na primeira vez que abre, o painel pergunta se pode procurar atualizações sozinho. Com o "sim", ele procura versão nova ao abrir e a cada seis horas, em `https://updates.botroom.chat/latest.json`; sem ele, não consulta nada. A escolha fica em `%APPDATA%\com.botroom.desktop\settings.json` e muda em **Procurar atualizações sozinho**, no menu do ícone ao lado do relógio. O que é consultado está descrito em [Privacidade](../../README.md#privacidade).
+Na primeira vez que abre, o painel pergunta se pode procurar atualizações sozinho. Com o "sim", ele procura versão nova ao abrir e a cada seis horas, no `latest.json` da [release mais recente](https://github.com/dellanio/bot-room/releases/latest) do projeto no GitHub; sem ele, não consulta nada. A escolha fica em `%APPDATA%\com.botroom.desktop\settings.json` e muda em **Procurar atualizações sozinho**, no menu do ícone ao lado do relógio. O que é consultado está descrito em [Privacidade](../../README.md#privacidade).
 
 Quando há versão nova, o painel pergunta; com **Atualizar agora**, baixa o instalador, confere a assinatura, instala e reabre. O servidor para por alguns segundos e o Windows pede a permissão de administrador. O item **Procurar atualização** do mesmo menu faz a procura na hora, mesmo com a automática desligada.
 
@@ -22,23 +22,26 @@ Só o painel do computador se atualiza assim. Quem entra pelo navegador recebe a
 
 ### Publicar uma versão
 
+As versões publicadas são construídas pelo GitHub Actions ([release.yml](../../.github/workflows/release.yml)), não na máquina de ninguém. Uma tag `vX.Y.Z` dispara o workflow, que roda os testes, executa este mesmo `build.ps1` e cria a release com o `BotRoom-Setup.exe` e o `latest.json`.
+
+1. Mude a versão em `Cargo.toml` (`[workspace.package]`), o único lugar onde ela vive, e faça o commit na `main`.
+2. Crie a tag com o texto de "O que mudou" e envie:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1 -Version 0.3.0 -Notes "O que mudou" -Publish
+git tag -a v0.3.0 -m "O que mudou nesta versão"
 ```
 
-| Parâmetro | O que faz |
-| --- | --- |
-| `-Version 0.3.0` | Grava o número novo em `Cargo.toml` (`[workspace.package]`), o único lugar onde a versão vive. Sem ele, o script usa o número atual. |
-| `-Notes "..."` | Texto mostrado em "O que mudou" no aviso de atualização. |
-| `-Publish` | Envia `BotRoom-<versão>-setup.exe` e `latest.json` para o bucket `botroom-releases` do Cloudflare R2. Recusa repetir um número já publicado. |
+```powershell
+git push origin main v0.3.0
+```
 
-Sem `-Publish` o script só deixa o instalador e o `latest.json` em `dist\windows`; nenhum painel instalado fica sabendo.
+O workflow recusa uma tag que não bate com a versão do `Cargo.toml`. A mensagem da tag vira o texto da release e o "O que mudou" do aviso de atualização.
 
-O envio usa o `wrangler`. Antes da primeira publicação, entre na conta do Cloudflare uma vez com `npx wrangler login`.
+Localmente, `build.ps1 -Version 0.3.0 -Notes "..."` gera o mesmo instalador em `dist\windows`, para testar antes de publicar.
 
 ### Chave de assinatura
 
-O instalador é assinado com a chave em `%USERPROFILE%\.botroom\updater.key` (ou no caminho de `BOTROOM_UPDATER_KEY`). A metade pública está em `desktop\src-tauri\tauri.conf.json`. A chave fica fora do repositório.
+O `latest.json` leva a assinatura do instalador, e o painel só instala o que confere com a chave pública gravada em `desktop\src-tauri\tauri.conf.json`. A chave privada fica fora do repositório: no GitHub, no segredo `TAURI_SIGNING_PRIVATE_KEY`; na máquina do dono, em `%USERPROFILE%\.botroom\updater.key` (ou no caminho de `BOTROOM_UPDATER_KEY`). Sem a chave, o `build.ps1` ainda gera o instalador, só que sem o `latest.json`.
 
 Guarde uma cópia dessa chave num lugar seguro. Sem ela não dá para publicar atualizações para quem já instalou: uma chave nova obriga todo mundo a reinstalar à mão.
 

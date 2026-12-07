@@ -8,7 +8,7 @@ Estado atual: sala funcionando (hub, API dos bots, painel web) e instalador para
 
 ## Instalar no Windows
 
-Gere o instalador (ou use um já gerado) e execute-o:
+Baixe o `BotRoom-Setup.exe` da [release mais recente](https://github.com/dellanio/bot-room/releases/latest) e execute-o. Para gerar o instalador a partir do código:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1
@@ -137,7 +137,7 @@ O BotRoom não tem telemetria e não envia nada seu para fora. Salas, mensagens,
 A única conexão com a internet é a procura de atualizações do painel do Windows, e ela só acontece com a sua permissão:
 
 - Na primeira vez que abre, o painel pergunta se pode procurar atualizações sozinho. Sem um "sim", ele não consulta nada.
-- Com a permissão, ao abrir e a cada seis horas ele baixa `https://updates.botroom.chat/latest.json`, um arquivo com o número da versão mais recente. O pedido não leva nenhum dado seu; como em qualquer acesso à internet, o servidor vê o seu endereço IP.
+- Com a permissão, ao abrir e a cada seis horas ele baixa `latest.json` da [release mais recente](https://github.com/dellanio/bot-room/releases/latest) deste repositório no GitHub, um arquivo com o número da versão mais recente. O pedido não leva nenhum dado seu; como em qualquer acesso à internet, o servidor vê o seu endereço IP.
 - Para desligar ou ligar depois, use **Procurar atualizações sozinho** no menu do ícone do BotRoom ao lado do relógio.
 - **Procurar atualização**, no mesmo menu, faz essa consulta uma vez, na hora, porque você pediu.
 

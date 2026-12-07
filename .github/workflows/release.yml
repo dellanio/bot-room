@@ -1,0 +1,70 @@
+# Gera o instalador do Windows e publica a release quando uma tag vX.Y.Z é enviada.
+# O painel instalado procura atualizações em releases/latest/download/latest.json.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir a tag e ler as notas
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $toml = Get-Content Cargo.toml -Raw
+          $version = [regex]::Match($toml, '(?m)^version = "([^"]+)"').Groups[1].Value
+          if ($tag -ne "v$version") { throw "A tag $tag não bate com a versão $version do Cargo.toml." }
+          # o checkout troca a tag anotada por uma leve; busca de novo para ler a mensagem
+          git fetch --force origin "refs/tags/${tag}:refs/tags/${tag}"
+          $notes = (git for-each-ref "refs/tags/$tag" --format='%(contents)' | Out-String).Trim()
+          Set-Content -Path notes.txt -Value $notes -Encoding utf8
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Testes
+        shell: pwsh
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui test
+          npm --prefix ui run build
+          cargo test
+
+      - name: Construir o instalador
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1 -NotesFile notes.txt
+          if ($LASTEXITCODE -ne 0) { throw "O build falhou." }
+
+      - name: Publicar a release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $files = @("dist\windows\BotRoom-Setup.exe")
+          if (Test-Path "dist\windows\latest.json") { $files += "dist\windows\latest.json" }
+          gh release create "${{ github.ref_name }}" $files --title "BotRoom ${{ steps.meta.outputs.version }}" --notes-file notes.txt --verify-tag

@@ -59,7 +59,7 @@ pub fn save_auto(file: &Path, auto: bool) -> std::io::Result<()> {
 
 pub fn consent_text() -> String {
     "O BotRoom pode procurar atualizações sozinho?\n\n\
-     Se sim, ao abrir e a cada seis horas ele consulta updates.botroom.chat para saber se há versão nova. \
+     Se sim, ao abrir e a cada seis horas ele consulta a página de versões do projeto no GitHub (github.com) para saber se há versão nova. \
      Nada seu é enviado: nem mensagens, nem salas, nem dados dos bots. Como em qualquer acesso à internet, \
      o servidor vê o seu endereço IP.\n\n\
      Você muda essa escolha quando quiser, em \"Procurar atualizações sozinho\", no menu do ícone ao lado do relógio."
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn consent_says_what_is_contacted_and_how_to_turn_it_off() {
         let text = consent_text();
-        assert!(text.contains("updates.botroom.chat") && text.contains("endereço IP"), "{text}");
+        assert!(text.contains("github.com") && text.contains("endereço IP"), "{text}");
         assert!(text.contains("Nada seu é enviado") && text.contains(AUTO_MENU_LABEL), "{text}");
     }
 
