@@ -71,6 +71,15 @@ export function guessProvider(name: string, handle = ""): Provider | null {
   return null;
 }
 
+/**
+ * Tipo com que um bot aparece: o gravado no cadastro ou, sem ele, o descoberto
+ * pelo nome. O trilho, o destaque e o avatar usam o mesmo, para não divergirem.
+ */
+export function shownProvider(m: { kind?: string; provider?: Provider; name: string; handle: string }): Provider {
+  const recorded = m.provider ?? "other";
+  return recorded === "other" && m.kind !== "human" ? (guessProvider(m.name, m.handle) ?? recorded) : recorded;
+}
+
 function Svg({ size, box = 24, children }: { size: number; box?: number; children: ReactNode }) {
   return (
     <svg className="icon" width={size} height={size} viewBox={`0 0 ${box} ${box}`} fill="none" aria-hidden="true">

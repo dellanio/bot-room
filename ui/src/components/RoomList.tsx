@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { shownProvider } from "../providers";
 import { t } from "../strings";
 import type { Member, Provider, Room } from "../types";
 import { Avatar, Icon, StatusDot } from "./ui";
@@ -178,7 +179,7 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
                     <li key={b.id} className="tree-item">
                       <button
                         type="button"
-                        className={`tree-bot${b.paused || (highlight !== null && b.provider !== highlight) ? " is-dim" : ""}`}
+                        className={`tree-bot${b.paused || (highlight !== null && shownProvider(b) !== highlight) ? " is-dim" : ""}`}
                         title={t.shell.mentionTip(b.handle)}
                         onClick={() => onMention(r.id, b.handle)}
                       >

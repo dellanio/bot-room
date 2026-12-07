@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { HubIcon, PROVIDERS, ProviderIcon } from "../providers";
+import { HubIcon, PROVIDERS, ProviderIcon, shownProvider } from "../providers";
 import { t } from "../strings";
 import type { Member, Provider } from "../types";
 import { Icon } from "./ui";
@@ -16,7 +16,7 @@ interface Props {
 
 /** Trilho de fabricantes: escolher um destaca os bots e as mensagens dele na sala. */
 export function Rail({ bots, selected, onSelect, onInvite, compact = false }: Props) {
-  const makers = PROVIDERS.filter((p) => bots.some((b) => b.provider === p.id));
+  const makers = PROVIDERS.filter((p) => bots.some((b) => shownProvider(b) === p.id));
   return (
     <nav className={`rail${compact ? " rail-compact" : ""}`} aria-label={t.shell.makers}>
       <div className="rail-group">
@@ -25,7 +25,7 @@ export function Rail({ bots, selected, onSelect, onInvite, compact = false }: Pr
         </button>
         {makers.length > 0 ? <span className="rail-divider" aria-hidden="true" /> : null}
         {makers.map((p) => {
-          const tip = t.shell.makerTip(p.name, bots.filter((b) => b.provider === p.id && b.status === "online").length);
+          const tip = t.shell.makerTip(p.name, bots.filter((b) => shownProvider(b) === p.id && b.status === "online").length);
           return (
             <button key={p.id} type="button" className="rail-item" aria-pressed={selected === p.id} aria-label={tip} title={tip} onClick={() => onSelect(selected === p.id ? null : p.id)}>
               <ProviderIcon provider={p.id} size={24} />

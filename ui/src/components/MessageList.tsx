@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clock, fullTime } from "../format";
 import { splitMentions } from "../mentions";
 import { t } from "../strings";
-import { providerOf } from "../providers";
+import { providerOf, shownProvider } from "../providers";
 import type { Message, Notice, Provider } from "../types";
 import { Avatar, Icon } from "./ui";
 
@@ -127,7 +127,7 @@ export function MessageList({ messages, notices, handles, selfId, selfAvatarUrl,
             const prev = messages[idx - 1];
             const grouped = prev && prev.author.id === m.author.id && m.created_at - prev.created_at < 120_000;
             const to = audienceLabel(m, names);
-            const maker = m.author.kind === "bot" ? providerOf(m.author.provider) : null;
+            const maker = m.author.kind === "bot" ? providerOf(shownProvider(m.author)) : null;
             const dim = highlight !== null && m.author.kind === "bot" && maker?.id !== highlight;
             return (
               <li key={m.id} className="msg-item">

@@ -1,4 +1,5 @@
 import { ago } from "../format";
+import { shownProvider } from "../providers";
 import { t } from "../strings";
 import type { Member, Provider } from "../types";
 import { Avatar, Icon, StatusDot } from "./ui";
@@ -33,7 +34,7 @@ export function MemberList({ members, highlight = null, onTogglePause, onInvite 
       ) : (
         <ul aria-label={t.inspector.bots}>
           {bots.map((m) => (
-            <li key={m.id} className={`member${highlight !== null && m.provider !== highlight ? " is-dim" : ""}`}>
+            <li key={m.id} className={`member${highlight !== null && shownProvider(m) !== highlight ? " is-dim" : ""}`}>
               <Avatar name={m.name} handle={m.handle} url={m.avatar_url} provider={m.provider} guess={m.kind === "bot"} size={34} />
               <div className="member-main">
                 <span className="member-name" title={m.name}>
