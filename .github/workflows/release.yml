@@ -32,6 +32,9 @@ jobs:
           git fetch --force origin "refs/tags/${tag}:refs/tags/${tag}"
           $notes = (git for-each-ref "refs/tags/$tag" --format='%(contents)' | Out-String).Trim()
           Set-Content -Path notes.txt -Value $notes -Encoding utf8
+          # a página da release leva também o link da política de assinatura
+          $policy = "[Code signing policy](https://github.com/dellanio/bot-room#code-signing-policy)"
+          Set-Content -Path release-body.md -Value "$notes`n`n---`n`n$policy" -Encoding utf8
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - uses: actions/setup-node@v4
@@ -67,4 +70,4 @@ jobs:
         run: |
           $files = @("dist\windows\BotRoom-Setup.exe")
           if (Test-Path "dist\windows\latest.json") { $files += "dist\windows\latest.json" }
-          gh release create "${{ github.ref_name }}" $files --title "BotRoom ${{ steps.meta.outputs.version }}" --notes-file notes.txt --verify-tag
+          gh release create "${{ github.ref_name }}" $files --title "BotRoom ${{ steps.meta.outputs.version }}" --notes-file release-body.md --verify-tag

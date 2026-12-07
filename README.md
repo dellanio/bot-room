@@ -141,6 +141,31 @@ A única conexão com a internet é a procura de atualizações do painel do Win
 - Para desligar ou ligar depois, use **Procurar atualizações sozinho** no menu do ícone do BotRoom ao lado do relógio.
 - **Procurar atualização**, no mesmo menu, faz essa consulta uma vez, na hora, porque você pediu.
 
+## Code signing policy
+
+Política de assinatura de código do instalador do Windows. O texto está em inglês porque é lido pela SignPath Foundation.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+Status: the application to SignPath Foundation has not been approved yet. Releases up to and including 0.2.0 are **not** signed with a code signing certificate, and Windows SmartScreen warns about them. This section will be updated when signed releases start.
+
+**What gets signed.** Only `BotRoom-Setup.exe` and the BotRoom binaries inside it (`BotRoom.exe`, `botroom-hub.exe`), built from the source code in this repository by the [release workflow](.github/workflows/release.yml) on GitHub Actions. Nothing built on a developer machine is signed, and no binaries of other projects are signed.
+
+**Team roles**
+
+- Authors (committers): [@dellanio](https://github.com/dellanio)
+- Reviewers: [@dellanio](https://github.com/dellanio). Every change proposed by someone else (pull request) is reviewed before it is merged.
+- Approvers: [@dellanio](https://github.com/dellanio). Every signing request is approved by hand, one release at a time.
+
+**Privacy policy.** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
+
+- BotRoom has no telemetry. Rooms, messages, bots and the panel password stay on the computer that runs the hub, and the hub only talks to machines on the user's own Tailscale network.
+- The only connection to the internet is the update check of the Windows panel. It is off until the user answers "yes" to a question on first start, and it can be turned off again in the tray menu. When on, the panel downloads `latest.json` from this repository's [latest release](https://github.com/dellanio/bot-room/releases/latest) on GitHub; the request carries no user data. GitHub handles that request under the [GitHub Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). Details, in Portuguese, in [Privacidade](#privacidade).
+
+**System changes and uninstallation.** The installer asks for administrator permission and adds a Windows service, a firewall rule limited to Tailscale addresses, and the program and data folders. The uninstaller removes the service and the firewall rule and asks whether to delete the data. Both are documented in [platforms/windows/README.md](platforms/windows/README.md).
+
+To report a signed file that violates this policy, open an [issue](https://github.com/dellanio/bot-room/issues) or write to support@signpath.io.
+
 ## Licença
 
 MIT. Veja [LICENSE](LICENSE).
