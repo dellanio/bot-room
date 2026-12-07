@@ -3,7 +3,9 @@
 //! servidor. Não tem lógica de sala: tudo acontece no hub.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod lang;
 mod panel;
+mod texts;
 mod update;
 
 use panel::{classify_navigation, resolve_entry, Entry, Http, LocalHttp, Nav};
@@ -12,7 +14,7 @@ use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
 
 const WINDOW: &str = "main";
 const TRAY: &str = "botroom";
@@ -22,8 +24,30 @@ const TRAY: &str = "botroom";
 const OFFLINE_PAGE: &str = "http://tauri.localhost/index.html";
 #[cfg(not(windows))]
 const OFFLINE_PAGE: &str = "tauri://localhost/index.html";
-const TIP_UP: &str = "BotRoom: servidor rodando";
-const TIP_DOWN: &str = "BotRoom: servidor parado";
+
+/// Os itens do menu da bandeja que não são da atualização, guardados para trocar de idioma.
+struct TrayItems {
+    open: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+/// Reescreve o menu da bandeja no idioma dado.
+fn relabel_tray(app: &AppHandle, lang: lang::Lang) {
+    if let Some(items) = app.try_state::<TrayItems>() {
+        let _ = items.open.set_text(texts::tray_open(lang));
+        let _ = items.quit.set_text(texts::tray_quit(lang));
+    }
+    if let Some(updates) = app.try_state::<update::Updates>() {
+        updates.relabel(lang);
+    }
+}
+
+/// A tela de servidor parado, com o idioma no endereço para ela saber em que língua falar.
+fn offline_url(page: &Url, lang: lang::Lang) -> Url {
+    let mut url = page.clone();
+    url.set_query(Some(&format!("lang={}", lang.code())));
+    url
+}
 
 fn show_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(WINDOW) {
@@ -44,7 +68,14 @@ fn watch_hub(app: AppHandle, offline_page: Url, wake: mpsc::Receiver<()>) {
     let http = LocalHttp;
     let mut showing_offline = true;
     let mut misses = 0u32;
+    let mut shown = lang::read(&data_dir);
     loop {
+        // o dono pode trocar o idioma no painel: o menu acompanha em poucos segundos
+        let lang = lang::read(&data_dir);
+        if lang != shown {
+            shown = lang;
+            relabel_tray(&app, lang);
+        }
         let up = if showing_offline {
             match resolve_entry(&data_dir, &http) {
                 Entry::Enter(url) | Entry::Plain(url) => {
@@ -62,13 +93,13 @@ fn watch_hub(app: AppHandle, offline_page: Url, wake: mpsc::Receiver<()>) {
             // duas falhas seguidas: o hub caiu mesmo; troca a página quebrada pela tela de servidor parado
             if misses >= 2 {
                 if let Some(w) = app.get_webview_window(WINDOW) {
-                    showing_offline = w.navigate(offline_page.clone()).is_ok();
+                    showing_offline = w.navigate(offline_url(&offline_page, lang)).is_ok();
                 }
             }
             up
         };
         if let Some(tray) = app.tray_by_id(TRAY) {
-            let _ = tray.set_tooltip(Some(if up { TIP_UP } else { TIP_DOWN }));
+            let _ = tray.set_tooltip(Some(texts::tray_tip(lang, up)));
         }
         let wait = Duration::from_secs(if showing_offline || !up { 3 } else { 10 });
         match wake.recv_timeout(wait) {
@@ -86,6 +117,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let port = panel::hub_port(&panel::data_dir());
+            let lang = lang::current();
             let (wake_tx, wake_rx) = mpsc::channel::<()>();
 
             let nav_wake = wake_tx.clone();
@@ -93,7 +125,7 @@ fn main() {
                 .title("BotRoom")
                 .inner_size(1360.0, 860.0)
                 .min_inner_size(380.0, 560.0)
-                .initialization_script(format!("window.__BOTROOM_PORT = {port};"))
+                .initialization_script(format!("window.__BOTROOM_PORT = {port}; window.__BOTROOM_LANG = \"{}\";", lang.code()))
                 .on_navigation(move |url| match classify_navigation(url.as_str(), port) {
                     Nav::Allow => true,
                     Nav::Retry => {
@@ -116,17 +148,18 @@ fn main() {
                 .build()?;
             let offline_page = Url::parse(OFFLINE_PAGE)?;
 
-            let open = MenuItem::with_id(app, "open", "Abrir BotRoom", true, None::<&str>)?;
-            let update_item = MenuItem::with_id(app, update::MENU_ID, update::menu_label(None), true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", texts::tray_open(lang), true, None::<&str>)?;
+            let update_item = MenuItem::with_id(app, update::MENU_ID, texts::menu_label(lang, None), true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", texts::tray_quit(lang), true, None::<&str>)?;
             let settings = update::settings_file(&app.path().app_config_dir()?);
             let auto_on = update::load_auto(&settings) == Some(true);
             let auto_item =
-                CheckMenuItem::with_id(app, update::AUTO_MENU_ID, update::AUTO_MENU_LABEL, true, auto_on, None::<&str>)?;
+                CheckMenuItem::with_id(app, update::AUTO_MENU_ID, texts::auto_menu_label(lang), true, auto_on, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &update_item, &auto_item, &quit])?;
             app.manage(update::Updates::new(update_item, auto_item, settings));
+            app.manage(TrayItems { open: open.clone(), quit: quit.clone() });
             let mut tray = TrayIconBuilder::with_id(TRAY)
-                .tooltip(TIP_DOWN)
+                .tooltip(texts::tray_tip(lang, false))
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {

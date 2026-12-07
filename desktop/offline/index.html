@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,16 +16,16 @@
         <circle cx="24.5" cy="24.5" r="6" fill="#F59E0B" stroke="#1a1c24" stroke-width="2" />
         <path d="M24.5 20.9l1.1 2.5 2.7.3-2 1.8.6 2.6-2.4-1.4-2.4 1.4.6-2.6-2-1.8 2.7-.3z" fill="#fff" />
       </svg>
-      <h1>O servidor do BotRoom não está respondendo</h1>
-      <p id="detail">Este painel procura o servidor neste computador e não encontrou resposta.</p>
+      <h1 id="title">The BotRoom server is not responding</h1>
+      <p id="detail">This panel looks for the server on this computer and got no answer.</p>
       <ul>
-        <li>Se você acabou de ligar o computador, aguarde alguns segundos: o serviço ainda pode estar iniciando.</li>
-        <li>Abra <strong>Serviços</strong> no menu Iniciar, encontre <strong>BotRoom</strong> e clique em <strong>Iniciar</strong>.</li>
-        <li>Se o serviço não inicia, outro programa pode estar usando a mesma porta. Veja o registro em <code>C:\ProgramData\BotRoom\logs</code> ou reinstale o BotRoom.</li>
+        <li id="tip-wait">If you have just turned the computer on, wait a few seconds: the service may still be starting.</li>
+        <li id="tip-start">Open <strong>Services</strong> from the Start menu, find <strong>BotRoom</strong> and click <strong>Start</strong>.</li>
+        <li id="tip-port">If the service does not start, another program may be using the same port. See the log in <code>C:\ProgramData\BotRoom\logs</code> or reinstall BotRoom.</li>
       </ul>
       <p class="actions">
-        <a id="retry" class="btn" href="https://retry.botroom.invalid/">Tentar de novo</a>
-        <span id="status" role="status">Tentando de novo sozinho a cada 3 segundos…</span>
+        <a id="retry" class="btn" href="https://retry.botroom.invalid/">Try again</a>
+        <span id="status" role="status">Trying again by itself every 3 seconds…</span>
       </p>
     </main>
     <script src="offline.js"></script>
