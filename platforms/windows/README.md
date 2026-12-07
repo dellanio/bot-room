@@ -10,7 +10,35 @@ powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1
 
 O script constrói a interface, o hub e o painel desktop, e deixa o resultado em `dist\windows\BotRoom-Setup.exe`, mostrando tamanho e SHA-256. Na primeira vez o empacotador baixa o NSIS sozinho.
 
-O instalador não é assinado. O Windows mostra o aviso do SmartScreen: clique em **Mais informações** e depois em **Executar assim mesmo**.
+O instalador não tem certificado de código. O Windows mostra o aviso do SmartScreen: clique em **Mais informações** e depois em **Executar assim mesmo**. A assinatura descrita abaixo é outra coisa: ela serve só para o painel confiar nas atualizações.
+
+## Atualizações pelo próprio app
+
+O painel procura versão nova ao abrir e a cada seis horas, em `https://updates.botroom.chat/latest.json`. Quando há uma, ele pergunta; com **Atualizar agora**, baixa o instalador, confere a assinatura, instala e reabre. O servidor para por alguns segundos e o Windows pede a permissão de administrador. O item **Procurar atualização** do ícone ao lado do relógio faz a mesma procura na hora.
+
+Só o painel do computador se atualiza assim. Quem entra pelo navegador recebe a interface nova assim que o hub é atualizado.
+
+### Publicar uma versão
+
+```powershell
+powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1 -Version 0.3.0 -Notes "O que mudou" -Publish
+```
+
+| Parâmetro | O que faz |
+| --- | --- |
+| `-Version 0.3.0` | Grava o número novo em `Cargo.toml` (`[workspace.package]`), o único lugar onde a versão vive. Sem ele, o script usa o número atual. |
+| `-Notes "..."` | Texto mostrado em "O que mudou" no aviso de atualização. |
+| `-Publish` | Envia `BotRoom-<versão>-setup.exe` e `latest.json` para o bucket `botroom-releases` do Cloudflare R2. Recusa repetir um número já publicado. |
+
+Sem `-Publish` o script só deixa o instalador e o `latest.json` em `dist\windows`; nenhum painel instalado fica sabendo.
+
+O envio usa o `wrangler`. Antes da primeira publicação, entre na conta do Cloudflare uma vez com `npx wrangler login`.
+
+### Chave de assinatura
+
+O instalador é assinado com a chave em `%USERPROFILE%\.botroom\updater.key` (ou no caminho de `BOTROOM_UPDATER_KEY`). A metade pública está em `desktop\src-tauri\tauri.conf.json`. A chave fica fora do repositório.
+
+Guarde uma cópia dessa chave num lugar seguro. Sem ela não dá para publicar atualizações para quem já instalou: uma chave nova obriga todo mundo a reinstalar à mão.
 
 ## O que a instalação faz
 

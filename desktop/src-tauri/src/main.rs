@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod panel;
+mod update;
 
 use panel::{classify_navigation, resolve_entry, Entry, Http, LocalHttp, Nav};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -81,6 +82,8 @@ fn main() {
     tauri::Builder::default()
         // abrir de novo só traz a janela que já existe para a frente
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let port = panel::hub_port(&panel::data_dir());
             let (wake_tx, wake_rx) = mpsc::channel::<()>();
@@ -114,14 +117,17 @@ fn main() {
             let offline_page = Url::parse(OFFLINE_PAGE)?;
 
             let open = MenuItem::with_id(app, "open", "Abrir BotRoom", true, None::<&str>)?;
+            let update_item = MenuItem::with_id(app, update::MENU_ID, update::menu_label(None), true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let menu = Menu::with_items(app, &[&open, &update_item, &quit])?;
+            app.manage(update::Updates::new(update_item));
             let mut tray = TrayIconBuilder::with_id(TRAY)
                 .tooltip(TIP_DOWN)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show_window(app),
+                    update::MENU_ID => update::check_now(app),
                     // sair fecha só o painel; o serviço continua rodando
                     "quit" => app.exit(0),
                     _ => {}
@@ -138,6 +144,7 @@ fn main() {
 
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_hub(handle, offline_page, wake_rx));
+            update::start(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {

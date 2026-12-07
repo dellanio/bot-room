@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "BotRoom",
-  "version": "0.1.0",
   "identifier": "com.botroom.desktop",
   "build": {
     "frontendDist": "../offline"
@@ -38,7 +37,19 @@
         "displayLanguageSelector": false,
         "installerHooks": "../../platforms/windows/hooks.nsh"
       }
-    }
+    },
+    "createUpdaterArtifacts": true
   },
-  "mainBinaryName": "BotRoom"
+  "mainBinaryName": "BotRoom",
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU1QzVDMTdENzEzOThDQkQKUldTOWpEbHhmY0hGVldkdHFkU0VnRm5qYVZyV3QxL0huQ3dwQ3Z1NTU3a0J3aEdlU3VBSFJTeTIK",
+      "endpoints": [
+        "https://updates.botroom.chat/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
 }
