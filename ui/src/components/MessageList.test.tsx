@@ -21,7 +21,7 @@ describe("MessageList", () => {
       <MessageList messages={[{ ...base, text: evil }]} notices={[]} handles={["grok"]} selfId={1} />,
     );
     expect(screen.getByText(evil)).toBeInTheDocument();
-    expect(container.querySelector('img:not([data-avatar]), script, a[href^="javascript"]')).toBeNull();
+    expect(container.querySelector('img:not([data-avatar]):not([data-maker-logo]), script, a[href^="javascript"]')).toBeNull();
     expect((window as unknown as Record<string, unknown>).__x).toBeUndefined();
   });
 
@@ -81,10 +81,16 @@ describe("MessageList", () => {
     expect(screen.queryByText(t.room.depth(0))).toBeNull();
   });
 
-  it("autor sem fabricante aparece com iniciais e sem selo", () => {
-    const { container } = render(<MessageList messages={[{ ...base, text: "oi" }]} notices={[]} handles={[]} selfId={1} />);
+  it("autor sem tipo e de nome desconhecido aparece com iniciais e sem selo", () => {
+    const atlas = { ...base, author: { ...base.author, handle: "atlas", name: "Atlas" }, text: "oi" };
+    const { container } = render(<MessageList messages={[atlas]} notices={[]} handles={[]} selfId={1} />);
     expect(container.querySelector(".msg-maker")).toBeNull();
-    expect(container.querySelector(".avatar-initials")).toHaveTextContent("GB");
+    expect(container.querySelector(".avatar-initials")).toHaveTextContent("AT");
+  });
+
+  it("bot sem tipo gravado ganha o ícone descoberto pelo nome", () => {
+    const { container } = render(<MessageList messages={[{ ...base, text: "oi" }]} notices={[]} handles={[]} selfId={1} />);
+    expect(container.querySelector('img[data-maker-logo][data-provider="xai"]')).toHaveAttribute("src", "/bots/xai.webp");
   });
 
   it("destaque esmaece só os outros fabricantes, nunca o dono", () => {

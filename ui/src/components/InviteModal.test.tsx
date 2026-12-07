@@ -47,12 +47,49 @@ describe("InviteModal", () => {
     expect(screen.queryByText(t.invite.pending)).toBeNull();
   });
 
+  it("descobre o tipo pelo nome digitado e cria o bot com ele", async () => {
+    const s = server();
+    const user = userEvent.setup();
+    show();
+    await user.type(screen.getByRole("textbox", { name: t.bots.name }), "Grok Bot");
+    expect(screen.getByRole("radio", { name: "Grok" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: t.bots.create }));
+    await screen.findByDisplayValue(/CONVITE PARA A SALA/);
+    expect(s.wrote()[0].body).toMatchObject({ name: "Grok Bot", handle: "grok-bot", provider: "xai" });
+  });
+
+  it("o palpite não troca o tipo que a pessoa escolheu", async () => {
+    server();
+    const user = userEvent.setup();
+    show();
+    await user.click(screen.getByRole("radio", { name: "Hermes" }));
+    const name = screen.getByRole("textbox", { name: t.bots.name });
+    await user.clear(name);
+    await user.type(name, "Grok Bot");
+    expect(screen.getByRole("radio", { name: "Hermes" })).toBeChecked();
+  });
+
+  it("sem conseguir descobrir o tipo, pergunta antes de criar; Genérico é uma resposta válida", async () => {
+    const s = server();
+    const user = userEvent.setup();
+    show();
+    await user.type(screen.getByRole("textbox", { name: t.bots.name }), "Atlas");
+    await user.click(screen.getByRole("button", { name: t.bots.create }));
+    expect(await screen.findByText(t.bots.typeAsk)).toBeInTheDocument();
+    expect(s.wrote()).toEqual([]);
+    await user.click(screen.getByRole("tab", { name: t.bots.pickerOther }));
+    await user.click(screen.getByRole("radio", { name: "Genérico" }));
+    expect(screen.queryByText(t.bots.typeAsk)).toBeNull();
+    await user.click(screen.getByRole("button", { name: t.bots.create }));
+    await screen.findByDisplayValue(/CONVITE PARA A SALA/);
+    expect(s.wrote()[0].body).toMatchObject({ name: "Atlas", provider: "other" });
+  });
+
   it("o nome sugerido não atropela o que a pessoa digitou", async () => {
     server();
     const user = userEvent.setup();
     show();
     await user.type(screen.getByRole("textbox", { name: t.bots.name }), "Meu Bot");
-    await user.click(screen.getByRole("tab", { name: t.bots.pickerOther }));
     await user.click(screen.getByRole("radio", { name: "Anthropic" }));
     expect(screen.getByRole("textbox", { name: t.bots.name })).toHaveValue("Meu Bot");
   });
@@ -77,9 +114,10 @@ describe("InviteModal", () => {
     show();
     const names = () => screen.getAllByRole("radio").map((r) => r.parentElement?.textContent);
     expect(screen.getByRole("tab", { name: t.bots.pickerMain })).toHaveAttribute("aria-selected", "true");
-    expect(names()).toEqual(["Grok", "Hermes", "Dotz", "Muse", "Google", "Claude Duet", "OpenBot", "agentes.chat"]);
+    expect(names().slice(0, 5)).toEqual(["Muse", "Grok", "Dotz", "Claude Duet", "Google"]);
+    expect(names()).toHaveLength(24);
     await user.click(screen.getByRole("tab", { name: t.bots.pickerOther }));
-    expect(names()).toHaveLength(73);
+    expect(names()).toHaveLength(66);
     expect(names()).toContain("Claude Cowork");
     const search = screen.getByRole("searchbox", { name: t.bots.pickerSearch });
     await user.type(search, "anthropic");
@@ -90,7 +128,7 @@ describe("InviteModal", () => {
     expect(screen.getByText(t.bots.pickerEmpty)).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: t.bots.pickerMain }));
     expect(search).toHaveValue("");
-    expect(names()).toHaveLength(8);
+    expect(names()).toHaveLength(24);
   });
 
   it("depois de criado só fecha pelo botão de conclusão, e o formulário trava", async () => {

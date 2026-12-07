@@ -135,7 +135,7 @@ export function MessageList({ messages, notices, handles, selfId, selfAvatarUrl,
                   {grouped ? (
                     <span className="msg-gutter" />
                   ) : (
-                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.id === selfId && selfAvatarUrl !== undefined ? selfAvatarUrl : m.author.avatar_url} provider={m.author.provider} />
+                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.id === selfId && selfAvatarUrl !== undefined ? selfAvatarUrl : m.author.avatar_url} provider={m.author.provider} guess={m.author.kind === "bot"} />
                   )}
                   <div className="msg-main">
                     {grouped ? null : (

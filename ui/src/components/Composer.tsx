@@ -125,7 +125,7 @@ export function Composer({ members, maxChars, onSend, roomId = null, mention = n
                   choose(o.handle);
                 }}
               >
-                <Avatar name={o.name} handle={o.handle} url={o.avatar_url} provider={o.provider} size={24} />
+                <Avatar name={o.name} handle={o.handle} url={o.avatar_url} provider={o.provider} guess={o.provider !== undefined} size={24} />
                 <span className="suggest-handle">@{o.handle}</span>
                 <span className="suggest-name">{o.name}</span>
               </button>

@@ -235,6 +235,7 @@ export const zhCN: Dict = {
     revokeTitle: "吊销令牌",
     count: (n: number) => `${n} 个机器人`,
     provider: "厂商",
+    typeAsk: "无法根据名称判断这个机器人的类型。请在上方选择类型，以便确定使用哪个图标（选“通用”也可以）。",
     generic: "通用",
     pickerMain: "主要",
     pickerOther: "其他",

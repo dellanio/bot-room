@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { hueOf, initials } from "../format";
 import { t } from "../strings";
-import { ProviderIcon, providerOf } from "../providers";
+import { ProviderIcon, guessProvider, providerOf } from "../providers";
 import type { MemberStatus, Provider } from "../types";
 
 const PATHS: Record<string, ReactNode> = {
@@ -168,20 +168,24 @@ export function Avatar({
   handle,
   url,
   size = 36,
-  provider,
+  provider: recorded,
+  guess = false,
 }: {
   name: string;
   handle: string;
   url: string | null;
   size?: number;
   provider?: Provider;
+  /** Bot sem tipo gravado: tenta descobrir pelo nome. Nunca para gente. */
+  guess?: boolean;
 }) {
+  const provider = guess && (!recorded || recorded === "other") ? (guessProvider(name, handle) ?? recorded) : recorded;
   const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
   if (url) {
     return <img data-avatar className="avatar" src={url} alt="" style={style} width={size} height={size} />;
   }
   if (provider && providerOf(provider).logo) {
-    return <img data-maker-logo className="avatar avatar-logo" data-provider={provider} src={`/bots/${provider}.png`} alt="" style={style} width={size} height={size} />;
+    return <img data-maker-logo className="avatar avatar-logo" data-provider={provider} src={`/bots/${provider}.webp`} alt="" style={style} width={size} height={size} />;
   }
   if (provider && provider !== "other") {
     return (

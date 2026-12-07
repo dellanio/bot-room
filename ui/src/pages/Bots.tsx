@@ -196,7 +196,7 @@ export function Bots() {
           <ul className="bot-list" aria-label={t.bots.count(bots.length)}>
             {bots.map((b) => (
               <li key={b.id} className="bot">
-                <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} size={44} />
+                <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} guess size={44} />
                 <div className="bot-main">
                   <div className="bot-title">
                     <strong>{b.name}</strong>

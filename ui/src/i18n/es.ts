@@ -236,6 +236,7 @@ export const es: Dict = {
     revokeTitle: "Revocar token",
     count: (n: number) => (n === 1 ? "1 bot" : `${n} bots`),
     provider: "Fabricante",
+    typeAsk: "No pude saber qué tipo de bot es por el nombre. Elige el tipo arriba para saber qué icono usar (Genérico también vale).",
     generic: "Genérico",
     pickerMain: "Principales",
     pickerOther: "Otros",

@@ -182,7 +182,7 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
                         title={t.shell.mentionTip(b.handle)}
                         onClick={() => onMention(r.id, b.handle)}
                       >
-                        <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} size={18} />
+                        <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} guess size={18} />
                         <span className="tree-bot-name">{b.name}</span>
                         <span className="tree-at" aria-hidden="true">
                           @

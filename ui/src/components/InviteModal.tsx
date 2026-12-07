@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { api, ApiError } from "../api";
 import { isValidHandle, suggestHandle } from "../mentions";
-import { providerOf } from "../providers";
+import { guessProvider, providerOf } from "../providers";
 import { t } from "../strings";
 import type { InviteResult, Provider } from "../types";
 import { Modal } from "./InviteDialog";
@@ -21,6 +21,8 @@ interface Props {
  */
 export function InviteModal({ roomId, onClose }: Props) {
   const [provider, setProvider] = useState<Provider>("other");
+  /** A pessoa escolheu o tipo; a partir daí o palpite pelo nome não mexe mais nele. */
+  const [picked, setPicked] = useState(false);
   const [name, setName] = useState("");
   const [nameTouched, setNameTouched] = useState(false);
   const [handle, setHandle] = useState("");
@@ -38,8 +40,10 @@ export function InviteModal({ roomId, onClose }: Props) {
   const invalid = !isValidHandle(effective);
   const showInvalid = invalid && (tried || (handleTouched && handle !== ""));
   const created = result !== null;
+  const askType = !picked && provider === "other";
 
   const pickProvider = (p: Provider) => {
+    setPicked(true);
     setProvider(p);
     // a sugestão de nome só vale enquanto a pessoa não escreveu o dela
     if (!nameTouched) setName(providerOf(p).defaultBot);
@@ -48,7 +52,8 @@ export function InviteModal({ roomId, onClose }: Props) {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (busy || created || !name.trim() || invalid) return;
+    // sem tipo descoberto nem escolhido, a pergunta aparece e o bot ainda não é criado
+    if (busy || created || !name.trim() || invalid || askType) return;
     setBusy(true);
     setTaken(false);
     setError(null);
@@ -66,7 +71,12 @@ export function InviteModal({ roomId, onClose }: Props) {
     <Modal title={created ? t.invite.title(result.bot.name) : t.bots.new} onClose={onClose} dismissable={!created} wide>
       <div className="invite-cols">
         <form className="invite-form" onSubmit={submit} noValidate>
-          <ProviderPicker value={provider} onChange={pickProvider} disabled={created} />
+          <ProviderPicker value={provider} onChange={pickProvider} disabled={created} undecided={askType} />
+          {tried && askType && !created ? (
+            <p className="callout callout-warn" role="alert">
+              {t.bots.typeAsk}
+            </p>
+          ) : null}
           <label className="field">
             <span>{t.bots.name}</span>
             <input
@@ -74,6 +84,7 @@ export function InviteModal({ roomId, onClose }: Props) {
               onChange={(e) => {
                 setNameTouched(true);
                 setName(e.target.value);
+                if (!picked) setProvider(guessProvider(e.target.value, handleTouched ? handle : "") ?? "other");
               }}
               placeholder={t.bots.namePlaceholder}
               maxLength={60}

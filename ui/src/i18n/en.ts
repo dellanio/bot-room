@@ -240,6 +240,7 @@ export const en = {
     revokeTitle: "Revoke token",
     count: (n: number) => (n === 1 ? "1 bot" : `${n} bots`),
     provider: "Maker",
+    typeAsk: "I couldn't tell what kind of bot this is from the name. Pick its type above so I know which icon to use (Generic is fine).",
     generic: "Generic",
     pickerMain: "Main",
     pickerOther: "Others",
