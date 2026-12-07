@@ -10,7 +10,7 @@ const themes = readFileSync(join(styles, "themes.css"), "utf8");
 /** Os valores pedidos pelo dono para cada tema. */
 const SPEC = {
   "obsidian-amber": { "--bg-app": "#0A0B0D", "--bg-panel": "rgba(20, 22, 26, 0.78)", "--text-primary": "#F3F4F6", "--accent": "#F0B938", "--accent-hover": "#F5C75B", "--accent-fg": "#0A0B0D", "--host-bubble-bg": "#F0B938", "--host-bubble-fg": "#0A0B0D", "--status-online": "#34D399" },
-  "graphite-moss": { "--bg-app": "#0B0E0D", "--bg-panel": "rgba(20, 25, 23, 0.78)", "--text-primary": "#E8E6DF", "--accent": "#8FA876", "--accent-hover": "#A1B989", "--accent-fg": "#0B0E0D", "--host-bubble-bg": "#E8E6DF", "--host-bubble-fg": "#0B0E0D", "--status-online": "#6EE7B7" },
+  "graphite-moss": { "--bg-app": "#0B0E0D", "--bg-panel": "rgba(20, 25, 23, 0.58)", "--text-primary": "#E8E6DF", "--accent": "#8FA876", "--accent-hover": "#A1B989", "--accent-fg": "#0B0E0D", "--host-bubble-bg": "#E8E6DF", "--host-bubble-fg": "#0B0E0D", "--status-online": "#6EE7B7" },
   "midnight-cobalt": { "--bg-app": "#090C12", "--bg-panel": "rgba(18, 24, 36, 0.78)", "--text-primary": "#F1F5F9", "--accent": "#4F8CFF", "--accent-hover": "#6BA0FF", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#3B82F6", "--host-bubble-fg": "#FFFFFF", "--status-online": "#4ADE80" },
   "porcelain-glass": { "--bg-app": "#EEF1F5", "--bg-panel": "rgba(255, 255, 255, 0.74)", "--text-primary": "#111827", "--accent": "#0F766E", "--accent-hover": "#0D9488", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#0F766E", "--host-bubble-fg": "#FFFFFF", "--status-online": "#10B981" },
 };
@@ -61,4 +61,11 @@ it("um tema escolhido vence o padrão e os valores de tokens.css, que usam :root
 it("menção dentro da bolha do dono usa a tinta da bolha, não o acento sobre o acento", () => {
   const room = readFileSync(join(styles, "room.css"), "utf8");
   expect(room).toMatch(/\.msg-self \.msg-text mark\s*\{[^}]*color:\s*inherit/);
+});
+
+it("o Graphite & Moss tem a névoa de floresta atrás dos painéis, que some junto com o brilho ambiente", () => {
+  const base = readFileSync(join(styles, "base.css"), "utf8");
+  expect(base).toMatch(/:root\[data-theme="graphite-moss"\] \.orbs::before\s*\{[^}]*filter:\s*blur/);
+  // o brilho desligado e o pedido de menos transparência escondem .orbs inteiro, e a névoa vai junto
+  expect(base).toMatch(/html\[data-glow="off"\] \.orbs \{ display: none; \}/);
 });

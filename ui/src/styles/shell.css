@@ -96,6 +96,7 @@ a.rail-action { border-style: solid; border-color: transparent; }
 .col-right { width: 20rem; flex: none; padding: 1rem; overflow-y: auto; overscroll-behavior: contain; }
 .col-chat {
   flex: 1; min-width: 0; overflow: hidden; background: var(--tabbar);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   border: 1px solid var(--glass-border); border-radius: var(--r-panel); box-shadow: var(--shadow-drop);
 }
 .chat-surface { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); }

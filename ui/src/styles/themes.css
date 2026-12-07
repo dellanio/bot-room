@@ -37,8 +37,9 @@
 
 :root[data-theme="graphite-moss"] {
   --bg-app: #0B0E0D;
-  --bg-panel: rgba(20, 25, 23, 0.78);
-  --bg-elevated: rgba(29, 36, 33, 0.85);
+  /* mais transparente que os outros temas: é a floresta ao fundo que faz o vidro */
+  --bg-panel: rgba(20, 25, 23, 0.58);
+  --bg-elevated: rgba(29, 36, 33, 0.72);
   --border-subtle: rgba(232, 230, 223, 0.08);
   --text-primary: #E8E6DF;
   --text-secondary: #9BA69E;
@@ -55,9 +56,9 @@
   --text-3: #869188;
   --solid: #141917;
   --solid-raised: #1D2421;
-  --surface: #101412;
-  --tabbar: #0B0E0D;
-  --bar: rgba(12, 15, 14, 0.8);
+  --surface: rgba(16, 20, 18, 0.42);
+  --tabbar: rgba(11, 14, 13, 0.5);
+  --bar: rgba(12, 15, 14, 0.55);
   --orb-1: rgba(110, 140, 90, 0.3);
   --orb-2: rgba(60, 100, 80, 0.25);
   --orb-3: rgba(140, 150, 110, 0.18);

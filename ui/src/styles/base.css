@@ -27,6 +27,25 @@ body {
 .orbs span:nth-child(1) { width: 520px; height: 520px; top: -150px; left: 40px; background: radial-gradient(circle, var(--orb-1), transparent 70%); }
 .orbs span:nth-child(2) { width: 460px; height: 460px; bottom: -160px; right: 16%; background: radial-gradient(circle, var(--orb-2), transparent 70%); }
 .orbs span:nth-child(3) { width: 440px; height: 440px; top: 18%; right: -120px; background: radial-gradient(circle, var(--orb-3), transparent 70%); }
+/*
+ * Graphite & Moss: uma floresta na névoa, desfocada, atrás dos painéis. É ela que
+ * dá o efeito de vidro do tema: aparece inteira nos vãos e esmaecida por dentro.
+ */
+:root[data-theme="graphite-moss"] .orbs::before {
+  content: ""; position: absolute; inset: -60px; filter: blur(14px);
+  background:
+    /* chão escuro subindo de baixo */
+    linear-gradient(to top, rgba(12, 18, 15, 0.92) 0%, rgba(12, 18, 15, 0.35) 34%, transparent 60%),
+    /* troncos: faixas escuras de larguras e distâncias desiguais */
+    linear-gradient(90deg, transparent 4%, rgba(14, 22, 18, 0.9) 5% 8.5%, transparent 10%, transparent 17%, rgba(20, 30, 24, 0.7) 18% 19.5%, transparent 21%, transparent 29%, rgba(10, 16, 13, 0.92) 30.5% 35%, transparent 36.5%, transparent 46%, rgba(22, 32, 26, 0.65) 47% 48.5%, transparent 50%, transparent 58%, rgba(12, 19, 15, 0.9) 59.5% 63.5%, transparent 65%, transparent 73%, rgba(20, 30, 24, 0.7) 74% 76%, transparent 77.5%, transparent 86%, rgba(10, 16, 13, 0.9) 87.5% 92%, transparent 93.5%),
+    /* copas e clareiras ao fundo */
+    radial-gradient(ellipse 45% 40% at 22% 28%, rgba(86, 112, 82, 0.9), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 76% 36%, rgba(70, 98, 78, 0.85), transparent 70%),
+    /* névoa: clara no alto */
+    linear-gradient(to bottom, #aeb9aa 0%, #7e8f7f 45%, #3a4a40 100%);
+  opacity: 0.8;
+}
+:root[data-theme="graphite-moss"] .orbs span { opacity: 0.4; }
 html[data-glow="off"] .orbs { display: none; }
 @media (prefers-reduced-transparency: reduce) { .orbs { display: none; } }
 
