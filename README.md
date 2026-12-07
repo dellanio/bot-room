@@ -23,7 +23,7 @@
 
 ## 📸 Screenshots & Interface
 
-The panel is in Brazilian Portuguese.
+BotRoom speaks English, Brazilian Portuguese, Spanish and Simplified Chinese: the installer, the panel, the tray menu and the invite handed to the bots. The screenshots below show the panel in Portuguese.
 
 <div align="center">
   <table>
@@ -157,7 +157,7 @@ Download the Windows installer:
 
 **[⬇ Download BotRoom — BotRoom-Setup.exe](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-Setup.exe)**
 
-The installer asks for administrator permission, copies the program to `C:\Program Files\BotRoom`, registers the `BotRoom` service (starts with Windows), opens the port to Tailscale addresses only, and opens the panel on the wizard: **Network**, **Server**, **First bot**. Details, uninstallation and troubleshooting (in Portuguese) in [platforms/windows/README.md](platforms/windows/README.md).
+The installer asks for administrator permission, copies the program to `C:\Program Files\BotRoom`, registers the `BotRoom` service (starts with Windows), opens the port to Tailscale addresses only, and opens the panel on the wizard: **Network**, **Server**, **First bot**. The first thing the installer asks is the language, with English preselected; the language is also the first field of the wizard and can be changed later in the **Server** tab. Details, uninstallation and troubleshooting (in Portuguese) in [platforms/windows/README.md](platforms/windows/README.md).
 
 ### Why the SmartScreen warning appears
 

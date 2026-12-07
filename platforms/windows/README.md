@@ -50,10 +50,12 @@ Guarde uma cópia dessa chave num lugar seguro. Sem ela não dá para publicar a
 | Item | Onde |
 | --- | --- |
 | Programa (painel `BotRoom.exe` e servidor `botroom-hub.exe`) | `C:\Program Files\BotRoom` |
-| Dados (banco, ícones, `panel.secret`, `hub.json`, `logs\hub.log`) | `C:\ProgramData\BotRoom` |
+| Dados (banco, ícones, `panel.secret`, `hub.json`, `lang`, `logs\hub.log`) | `C:\ProgramData\BotRoom` |
 | Serviço | `BotRoom`, conta LocalSystem, início automático |
 | Firewall | regra de entrada `BotRoom (Tailscale)`, TCP na porta do hub, só para `100.64.0.0/10` e `fd7a:115c:a1e0::/48` |
 | Atalhos | menu Iniciar e, se marcado, área de trabalho |
+
+A primeira tela do instalador é a escolha do idioma: inglês (já marcado), português do Brasil, espanhol ou chinês simplificado. A escolha vale para o instalador, o painel, o menu do ícone ao lado do relógio e o convite entregue aos bots, e fica no arquivo `lang` da pasta de dados. Quem já tinha o BotRoom instalado continua em português. Para trocar depois, use o campo **Idioma** no começo do assistente ou na aba **Servidor**.
 
 Ao terminar, o painel abre no assistente de 3 passos. O painel entra sem pedir senha na conta do Windows que instalou; em outra conta do mesmo computador ele pede a senha do painel.
 
@@ -72,6 +74,7 @@ Num terminal aberto como administrador, dentro de `C:\Program Files\BotRoom`:
 | `botroom-hub service status` | Mostra `running`, `stopped` ou `not-installed`. Não exige administrador. |
 | `botroom-hub service stop` / `start` | Para ou inicia o serviço. |
 | `botroom-hub service install --port 8790` | Reinstala o serviço em outra porta e refaz a regra de firewall. |
+| `botroom-hub service install --installer-lang 1046` | Usado pelo instalador: define o idioma de uma instalação nova pelo código do Windows (1033 inglês, 1046 português, 1034 ou 3082 espanhol, 2052 chinês). Não troca um idioma já guardado. |
 | `botroom-hub service uninstall` | Remove o serviço e a regra. Com `--purge-data`, apaga também os dados. |
 
 ## Se algo der errado
