@@ -33,6 +33,7 @@ async fn diag(
         return Err(ApiError::unauthorized());
     }
     let cfg = st.cfg.clone();
+    let lang_now = st.lang();
     let state = st.clone();
     let work = tokio::task::spawn_blocking(move || {
         let tailscale = read_tailscale();
@@ -43,7 +44,7 @@ async fn diag(
     });
     let (tailscale, server) = tokio::time::timeout(Duration::from_secs(8), work)
         .await
-        .map_err(|_| ApiError::new(504, "diag_timeout").with_message("A verificação demorou demais. Tente de novo."))?
+        .map_err(|_| ApiError::new(504, "diag_timeout").with_message(crate::texts::diag_timeout(lang_now)))?
         .map_err(|_| ApiError::new(500, "internal"))?;
     Ok(Json(json!({ "tailscale": tailscale, "server": server })))
 }

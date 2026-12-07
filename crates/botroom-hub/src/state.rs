@@ -1,5 +1,6 @@
 //! Estado compartilhado: banco, configuração, difusão de eventos e presença.
 use crate::config::Config;
+use crate::lang::{self, Lang};
 use botroom_core::{token, Db, Id};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -199,6 +200,8 @@ pub struct AppState {
     pub panel_secret: Arc<String>,
     /// Último nome desta máquina na tailnet que o Tailscale informou.
     tailnet_name: Arc<Mutex<Option<String>>>,
+    /// Idioma da instalação.
+    lang: Arc<lang::Current>,
 }
 
 impl AppState {
@@ -207,8 +210,13 @@ impl AppState {
     pub fn open(cfg: Config) -> anyhow::Result<AppState> {
         std::fs::create_dir_all(&cfg.data_dir)?;
         std::fs::create_dir_all(cfg.data_dir.join("avatars"))?;
+        // decidido antes de abrir o banco: é a existência dele que separa a instalação antiga da nova
+        let lang = lang::settle(&cfg.data_dir, Lang::default());
         let db = Db::open(&cfg.data_dir.join("botroom.db"))?;
-        db.ensure_default_room(crate::now_ms())?;
+        let room = db.ensure_default_room(crate::now_ms())?;
+        if db.owner()?.is_none() {
+            name_first_room(&db, &room, lang)?;
+        }
 
         let secret_path = cfg.data_dir.join("panel.secret");
         let panel_secret = match std::fs::read_to_string(&secret_path) {
@@ -232,7 +240,24 @@ impl AppState {
             hub: Arc::new(Hub::default()),
             panel_secret: Arc::new(panel_secret),
             tailnet_name: Arc::new(Mutex::new(tailnet_name)),
+            lang: Arc::new(lang::Current::new(lang)),
         })
+    }
+
+    pub fn lang(&self) -> Lang {
+        self.lang.get()
+    }
+
+    /// Troca o idioma da instalação e grava a escolha. Antes de existir um
+    /// dono, a primeira sala acompanha o idioma.
+    pub fn set_lang(&self, lang: Lang) -> anyhow::Result<()> {
+        lang::save(&self.cfg.data_dir, lang)?;
+        self.lang.set(lang);
+        if self.db.owner()?.is_none() {
+            let room = self.db.ensure_default_room(crate::now_ms())?;
+            name_first_room(&self.db, &room, lang)?;
+        }
+        Ok(())
     }
 
     /// Endereço que os bots usam para chegar ao hub; vai no convite. Prefere o
@@ -252,6 +277,15 @@ impl AppState {
     pub fn set_tailnet_name(&self, name: Option<String>) {
         *self.tailnet_name.lock().unwrap_or_else(|e| e.into_inner()) = name;
     }
+}
+
+/// Dá à primeira sala o nome do idioma, enquanto ela ainda tem um dos nomes de fábrica.
+fn name_first_room(db: &Db, room: &botroom_core::Room, lang: Lang) -> anyhow::Result<()> {
+    let name = crate::texts::default_room_name(lang);
+    if room.name != name && crate::texts::is_default_room_name(&room.name) {
+        db.update_room(room.id, Some(name), None, None)?;
+    }
+    Ok(())
 }
 
 #[cfg(unix)]

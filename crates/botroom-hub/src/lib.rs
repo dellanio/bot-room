@@ -9,10 +9,12 @@ pub mod diag;
 pub mod error;
 pub mod hubfile;
 pub mod invite;
+pub mod lang;
 pub mod listen;
 pub mod net;
 pub mod service;
 pub mod state;
+pub mod texts;
 pub mod view;
 pub mod webhook;
 pub mod ws;
@@ -42,7 +44,7 @@ async fn healthz() -> Json<serde_json::Value> {
 async fn invite_page(State(st): State<AppState>, Path(code): Path<String>) -> Result<Response, ApiError> {
     let bot = st.db.find_bot_by_invite(&code)?.ok_or_else(ApiError::not_found)?;
     let rooms = st.db.rooms_of_member(bot.id)?;
-    let text = invite::render_invite(&st.public_url(), &bot, None, &rooms);
+    let text = invite::render_invite(st.lang(), &st.public_url(), &bot, None, &rooms);
     Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response())
 }
 
@@ -76,7 +78,7 @@ pub fn build_app(state: AppState) -> Router {
         .nest("/api/v1", api::router())
         .nest("/bot/v1", botapi::router())
         .fallback(assets::serve)
-        .layer(middleware::from_fn(net::same_origin))
+        .layer(middleware::from_fn_with_state(state.clone(), net::same_origin))
         .layer(middleware::from_fn_with_state(state.clone(), net::source_filter))
         .with_state(state)
 }
