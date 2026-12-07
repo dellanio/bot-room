@@ -1,4 +1,6 @@
 // Gerado a partir da lista de bots do dono; os logotipos estão em public/bots/.
+import { t } from "./strings";
+
 export const CATALOG = [
   { id: "xai", name: "Grok", maker: "xAI", defaultBot: "Grok", accent: "#E2E8F0", group: "main", logo: true },
   { id: "hermes", name: "Hermes", maker: "Hermes", defaultBot: "Hermes", accent: "#CBD5E1", group: "main", logo: true },
@@ -80,5 +82,5 @@ export const CATALOG = [
   { id: "workbuddy", name: "WorkBuddy", maker: "WorkBuddy", defaultBot: "WorkBuddy", accent: "#25C89D", group: "other", logo: true },
   { id: "zapier-agents", name: "Zapier Agents", maker: "Zapier", defaultBot: "Zapier Agents", accent: "#F8550B", group: "other", logo: true },
   { id: "zeroclaw", name: "ZeroClaw", maker: "ZeroClaw", defaultBot: "ZeroClaw", accent: "#5E92C4", group: "other", logo: true },
-  { id: "other", name: "Genérico", maker: "Genérico", defaultBot: "", accent: "#94A3B8", group: "other", logo: false },
+  { id: "other", get name() { return t.bots.generic; }, get maker() { return t.bots.generic; }, defaultBot: "", accent: "#94A3B8", group: "other", logo: false },
 ] as const;

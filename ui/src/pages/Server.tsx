@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { LanguageField } from "../components/LanguageField";
 import { Check, Icon, Spinner } from "../components/ui";
 import { useApp } from "../context";
 import { t } from "../strings";
@@ -95,6 +96,10 @@ export function Server() {
           {ts.machines_total > 0 ? <p className="muted">{t.setup.network.machines(ts.machines_total, ts.machines_online)}</p> : null}
         </>
       ) : null}
+
+      <section className="section">
+        <LanguageField />
+      </section>
 
       <section className="section session">
         <div>

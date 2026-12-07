@@ -39,7 +39,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   health: () => call<{ ok: boolean; version: string }>("GET", "/healthz"),
-  setupStatus: () => call<{ needs_setup: boolean; public_url: string }>("GET", "/api/v1/setup"),
+  setupStatus: () => call<{ needs_setup: boolean; public_url: string; lang?: string; langs?: string[] }>("GET", "/api/v1/setup"),
+  setLang: (lang: string) => call<{ lang: string }>("PUT", "/api/v1/lang", { lang }),
   diag: () => call<Diag>("GET", "/api/v1/diag"),
   setup: (name: string, handle: string, password: string) =>
     call<Member>("POST", "/api/v1/setup", { name, handle, password }),

@@ -11,7 +11,7 @@ const PAGE = 50;
 function detailText(e: AuditEvent): string {
   const d = e.detail ?? {};
   const parts: string[] = [];
-  if (typeof d.code === "string") parts.push(t.rejections[d.code] ?? d.code);
+  if (typeof d.code === "string") parts.push((t.rejections as Record<string, string>)[d.code] ?? d.code);
   if (typeof d.excerpt === "string" && d.excerpt) parts.push(`“${d.excerpt}”`);
   if (typeof d.text === "string" && d.text) parts.push(`“${d.text}”`);
   if (typeof d.url === "string") parts.push(d.url);
@@ -95,7 +95,7 @@ function AuditList({ rooms, onError }: { rooms: Room[]; onError: (e: unknown) =>
               {events.map((e) => (
                 <tr key={e.id}>
                   <td title={fullTime(e.at)}>{clock(e.at)}</td>
-                  <td>{t.events[e.kind] ?? e.kind}</td>
+                  <td>{(t.events as Record<string, string>)[e.kind] ?? e.kind}</td>
                   <td>{e.actor ? e.actor.name : ""}</td>
                   <td>{e.room_id ? (rooms.find((r) => r.id === e.room_id)?.name ?? "") : ""}</td>
                   <td>{detailText(e)}</td>

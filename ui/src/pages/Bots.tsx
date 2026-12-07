@@ -207,7 +207,7 @@ export function Bots() {
                     <span title={b.last_seen_at ? fullTime(b.last_seen_at) : undefined}>
                       {t.bots.lastSeen}: {b.last_seen_at ? ago(b.last_seen_at) : t.bots.never}
                     </span>
-                    {b.entry_mode ? <span>{t.bots.mode[b.entry_mode] ?? b.entry_mode}</span> : null}
+                    {b.entry_mode ? <span>{(t.bots.mode as Record<string, string>)[b.entry_mode] ?? b.entry_mode}</span> : null}
                     <span>
                       {t.bots.rooms}: {roomNames(b.rooms)}
                     </span>

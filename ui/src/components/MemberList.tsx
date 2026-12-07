@@ -16,7 +16,7 @@ interface Props {
 
 /** Os bots da sala, com estado e o botão de pausar de cada um. */
 export function MemberList({ members, highlight = null, onTogglePause, onInvite }: Props) {
-  const bots = members.filter((m) => m.kind === "bot").sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, "pt-BR", { numeric: true }));
+  const bots = members.filter((m) => m.kind === "bot").sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.name.localeCompare(b.name, t.locale, { numeric: true }));
   return (
     <section className="members">
       <div className="panel-head">

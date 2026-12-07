@@ -36,7 +36,7 @@ export function Composer({ members, maxChars, onSend, roomId = null, mention = n
   const options: Suggestion[] = query
     ? [
         ...members.filter((m) => m.kind === "bot").map((m) => ({ handle: m.handle, name: m.name, avatar_url: m.avatar_url, provider: m.provider })),
-        { handle: "todos", name: "Todos os bots da sala", avatar_url: null },
+        { handle: t.mentionAll, name: t.room.allBotsInRoom, avatar_url: null },
       ]
         .filter((o) => o.handle.startsWith(query.query.toLowerCase()) || o.name.toLowerCase().includes(query.query.toLowerCase()))
         .slice(0, 6)
@@ -114,7 +114,7 @@ export function Composer({ members, maxChars, onSend, roomId = null, mention = n
       }}
     >
       {options.length > 0 ? (
-        <ul className="suggest" role="listbox" aria-label="Mencionar">
+        <ul className="suggest" role="listbox" aria-label={t.room.mentionChips}>
           {options.map((o, i) => (
             <li key={o.handle} role="option" aria-selected={i === active}>
               <button
@@ -134,7 +134,7 @@ export function Composer({ members, maxChars, onSend, roomId = null, mention = n
         </ul>
       ) : null}
       <div className="chips" role="group" aria-label={t.room.mentionChips}>
-        {["todos", ...botMembers.map((m) => m.handle)].map((h) => (
+        {[t.mentionAll, ...botMembers.map((m) => m.handle)].map((h) => (
           <button key={h} type="button" className="chip" onMouseDown={(e) => e.preventDefault()} onClick={() => insertMention(h)}>
             @{h}
           </button>
@@ -188,7 +188,7 @@ export function Composer({ members, maxChars, onSend, roomId = null, mention = n
         {count >= maxChars - 1000 ? (
           <span className={over ? "field-error" : "muted"}>
             {over ? `${t.room.tooLong} ` : ""}
-            {count.toLocaleString("pt-BR")} / {maxChars.toLocaleString("pt-BR")}
+            {count.toLocaleString(t.locale)} / {maxChars.toLocaleString(t.locale)}
           </span>
         ) : null}
       </div>

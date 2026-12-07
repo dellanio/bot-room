@@ -8,7 +8,7 @@ import { Login } from "./pages/Login";
 import { Manage } from "./pages/Manage";
 import { Room } from "./pages/Room";
 import { Setup } from "./pages/Setup";
-import { t } from "./strings";
+import { setLang, t, useLang } from "./strings";
 import type { Member } from "./types";
 
 type Phase =
@@ -37,10 +37,13 @@ function Shell({ me, onAuthLost }: { me: Member; onAuthLost: () => void }) {
 
 export function App() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
+  // trocar o idioma redesenha o painel inteiro, sem perder o que está na tela
+  useLang();
 
   const boot = useCallback(async () => {
     try {
       const status = await api.setupStatus();
+      setLang(status.lang);
       if (status.needs_setup) {
         setPhase({ kind: "setup", publicUrl: status.public_url, startAt: 0 });
         return;
