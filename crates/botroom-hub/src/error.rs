@@ -11,6 +11,8 @@ pub struct ApiError {
     pub code: &'static str,
     pub message: Option<String>,
     pub retry_after_s: Option<u64>,
+    /// Campos a mais no corpo JSON, ao lado de `error` e `message`.
+    pub extra: Vec<(&'static str, serde_json::Value)>,
 }
 
 impl ApiError {
@@ -20,6 +22,7 @@ impl ApiError {
             code,
             message: None,
             retry_after_s: None,
+            extra: Vec::new(),
         }
     }
     pub fn with_message(mut self, m: impl Into<String>) -> Self {
@@ -28,6 +31,10 @@ impl ApiError {
     }
     pub fn with_retry_after(mut self, s: u64) -> Self {
         self.retry_after_s = Some(s);
+        self
+    }
+    pub fn with_field(mut self, key: &'static str, value: impl Into<serde_json::Value>) -> Self {
+        self.extra.push((key, value.into()));
         self
     }
     pub fn unauthorized() -> Self {
@@ -46,6 +53,9 @@ impl IntoResponse for ApiError {
         }
         if let Some(s) = self.retry_after_s {
             body["retry_after_s"] = json!(s);
+        }
+        for (k, v) in self.extra {
+            body[k] = v;
         }
         let mut res = (self.status, Json(body)).into_response();
         if let Some(s) = self.retry_after_s {

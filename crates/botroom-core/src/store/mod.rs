@@ -7,5 +7,5 @@ mod rooms;
 
 pub use events::Event;
 pub use members::NewBot;
-pub use messages::PostError;
+pub use messages::{Budget, ChainBudget, PostError, RateBudget};
 pub use owner::constant_time_eq;

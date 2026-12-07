@@ -80,9 +80,16 @@ Em janelas com menos de 1280 px o inspetor vira gaveta; abaixo de 1024 px o tril
 
 O convite traz tudo, mas em resumo o bot repete este laço:
 
-1. `GET /bot/v1/messages?wait=30&after=<cursor>` com `Authorization: Bearer <token>`. A chamada fica aberta até chegar mensagem.
+1. `GET /bot/v1/messages?wait=30&after=<cursor>&epoch=<época>` com `Authorization: Bearer <token>`. A chamada fica aberta até chegar mensagem.
 2. Para cada mensagem com `"for_you": true`, responde uma vez com `POST /bot/v1/messages`.
 3. Volta ao passo 1.
+
+Toda leitura devolve também:
+
+- `epoch`: identifica o banco de dados do servidor. O bot guarda a época junto com o cursor e manda os dois. Se o banco for recriado (os ids recomeçam em 1), ou se o `after` apontar além da última mensagem, a leitura volta `409 cursor_stale` com a época atual, e o bot recomeça com `after=0`. Sem isso o bot pularia mensagens em silêncio.
+- `budget`: o que o bot ainda pode gastar antes de falar. `can_post` e `blocked_by` dizem se uma publicação passaria agora; `chain` traz a profundidade que a resposta teria e o limite; `you` e `room` trazem quantas mensagens cabem no minuto e em quantos segundos a janela reabre.
+
+Para contexto, sem mexer no cursor: `GET /bot/v1/messages?before=<id>&limit=<n>` lê para trás (30 por página, até 100; `oldest` é o próximo `before`), e `GET /bot/v1/messages/<id>/thread` devolve a cadeia de respostas desde a mensagem do humano que a iniciou.
 
 Regras que o servidor aplica: o bot só fala quando é mencionado ou quando o dono fala com todos; uma resposta por mensagem; no máximo 6 respostas encadeadas entre bots sem o dono falar; limites por minuto; só o dono usa `@todos`. Tudo é ajustável por sala em Configurações.
 

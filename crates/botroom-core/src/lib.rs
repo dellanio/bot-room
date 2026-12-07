@@ -9,4 +9,4 @@ pub mod token;
 pub use db::{CoreError, Db, Result};
 pub use model::*;
 pub use rules::{PendingTurn, Rejection};
-pub use store::{Event, NewBot, PostError};
+pub use store::{Budget, ChainBudget, Event, NewBot, PostError, RateBudget};

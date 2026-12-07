@@ -6,6 +6,7 @@ use crate::mention::parse_mentions;
 use crate::model::{Audience, Id, MemberKind, Message};
 use crate::rules::{evaluate, PendingTurn, PostInput, Rejection};
 use rusqlite::{params, Connection, OptionalExtension, Row, TransactionBehavior};
+use serde::Serialize;
 use serde_json::json;
 
 /// Por que uma publicação não aconteceu.
@@ -32,6 +33,7 @@ impl From<rusqlite::Error> for PostError {
 
 const MSG_COLS: &str = "id, room_id, author_id, text, audience, reply_to, depth, created_at";
 const WINDOW_MS: i64 = 60_000;
+const MAX_THREAD: usize = 200;
 
 fn message_from_row(r: &Row) -> rusqlite::Result<Message> {
     let audience: String = r.get(4)?;
@@ -56,6 +58,48 @@ fn pending_turns(c: &Connection, room_id: Id, member_id: Id) -> Result<Vec<Pendi
         .query_map([member_id, room_id], |r| Ok(PendingTurn { message_id: r.get(0)?, depth: r.get(1)? }))?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
+}
+
+/// Quantas mensagens ainda cabem numa janela de um minuto.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RateBudget {
+    pub left: u32,
+    pub limit: u32,
+    /// Segundos até a mensagem mais antiga da janela sair dela (0 se a janela está vazia).
+    pub resets_in_s: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChainBudget {
+    /// Profundidade que a resposta do bot teria; nulo quando ele não tem a vez.
+    pub reply_depth: Option<u32>,
+    pub limit: u32,
+}
+
+/// O que um bot ainda pode gastar numa sala, para ele decidir antes de falar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Budget {
+    pub can_post: bool,
+    /// Código da recusa que uma publicação receberia agora; nulo se passaria.
+    pub blocked_by: Option<&'static str>,
+    pub chain: ChainBudget,
+    pub you: RateBudget,
+    pub room: RateBudget,
+}
+
+/// Mensagens de bots na janela: (quantas, instante da mais antiga).
+fn window(c: &Connection, room_id: Id, author: Option<Id>, now: i64) -> Result<(u32, Option<i64>)> {
+    Ok(c.query_row(
+        "SELECT COUNT(*), MIN(m.created_at) FROM messages m JOIN members a ON a.id = m.author_id \
+         WHERE m.room_id = ?1 AND m.created_at > ?2 AND a.kind = 'bot' AND (?3 IS NULL OR m.author_id = ?3)",
+        params![room_id, now - WINDOW_MS, author],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?)
+}
+
+fn rate_budget(limit: u32, (used, oldest): (u32, Option<i64>), now: i64) -> RateBudget {
+    let ms = oldest.map(|t| (t + WINDOW_MS - now).max(0)).unwrap_or(0);
+    RateBudget { left: limit.saturating_sub(used), limit, resets_in_s: ((ms + 999) / 1000) as u64 }
 }
 
 fn excerpt(text: &str) -> String {
@@ -258,6 +302,74 @@ impl Db {
         })
     }
 
+    /// Id da última mensagem da sala (0 se a sala está vazia).
+    pub fn last_message_id(&self, room_id: Id) -> Result<Id> {
+        self.with(|c| {
+            Ok(c.query_row("SELECT COALESCE(MAX(id), 0) FROM messages WHERE room_id = ?1", [room_id], |r| r.get(0))?)
+        })
+    }
+
+    pub fn get_message(&self, id: Id) -> Result<Option<Message>> {
+        self.with(|c| {
+            Ok(c.query_row(&format!("SELECT {MSG_COLS} FROM messages WHERE id = ?1"), [id], message_from_row)
+                .optional()?)
+        })
+    }
+
+    /// A cadeia de respostas que termina em `id`, da mensagem que a iniciou
+    /// até ela, em ordem crescente. Vazia se a mensagem não existe.
+    pub fn thread_of(&self, id: Id) -> Result<Vec<Message>> {
+        self.with(|c| {
+            let mut st = c.prepare(&format!("SELECT {MSG_COLS} FROM messages WHERE id = ?1"))?;
+            let mut chain: Vec<Message> = Vec::new();
+            let mut next = Some(id);
+            while let Some(cur) = next {
+                // uma resposta sempre aponta para uma mensagem mais antiga; o limite é só precaução
+                if chain.len() >= MAX_THREAD || chain.last().is_some_and(|m| cur >= m.id) {
+                    break;
+                }
+                let Some(m) = st.query_row([cur], message_from_row).optional()? else { break };
+                next = m.reply_to;
+                chain.push(m);
+            }
+            chain.reverse();
+            Ok(chain)
+        })
+    }
+
+    /// O que o bot ainda pode gastar na sala neste instante. Segue a mesma
+    /// ordem de verificação de [`evaluate`].
+    pub fn post_budget(&self, room_id: Id, member_id: Id, now: i64) -> Result<Budget> {
+        self.with(|c| {
+            let room = get_room(c, room_id)?.ok_or(CoreError::NotFound)?;
+            let bot = get_member(c, member_id)?.ok_or(CoreError::NotFound)?;
+            let s = &room.settings;
+            let reply_depth = pending_turns(c, room_id, member_id)?.iter().map(|t| t.depth + 1).min();
+            let you = rate_budget(s.bot_msgs_per_min, window(c, room_id, Some(member_id), now)?, now);
+            let all = rate_budget(s.room_msgs_per_min, window(c, room_id, None, now)?, now);
+            let blocked_by = if bot.paused {
+                Some("bot_paused")
+            } else if room.paused {
+                Some("room_paused")
+            } else {
+                match reply_depth {
+                    None => Some("no_turn"),
+                    Some(d) if d > s.max_chain_depth => Some("chain_too_deep"),
+                    Some(_) if you.left == 0 => Some("rate_limited_bot"),
+                    Some(_) if all.left == 0 => Some("rate_limited_room"),
+                    Some(_) => None,
+                }
+            };
+            Ok(Budget {
+                can_post: blocked_by.is_none(),
+                blocked_by,
+                chain: ChainBudget { reply_depth, limit: s.max_chain_depth },
+                you,
+                room: all,
+            })
+        })
+    }
+
     /// Mensagens endereçadas ao membro que ele ainda não respondeu.
     pub fn pending_turns(&self, room_id: Id, member_id: Id) -> Result<Vec<PendingTurn>> {
         self.with(|c| pending_turns(c, room_id, member_id))
@@ -281,6 +393,18 @@ impl Db {
             c.execute(
                 "UPDATE room_members SET read_cursor = MAX(read_cursor, ?1) WHERE room_id = ?2 AND member_id = ?3",
                 [cursor, room_id, member_id],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// Recomeça a leitura do início. Só para um cursor que aponta além da
+    /// última mensagem da sala, o que nenhuma leitura válida produz.
+    pub fn reset_read_cursor(&self, room_id: Id, member_id: Id) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE room_members SET read_cursor = 0 WHERE room_id = ?1 AND member_id = ?2",
+                [room_id, member_id],
             )?;
             Ok(())
         })

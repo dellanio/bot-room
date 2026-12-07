@@ -79,7 +79,16 @@ impl Db {
             tx.pragma_update(None, "user_version", 2)?;
             tx.commit()?;
         }
+        // A época identifica este banco. Um banco novo recomeça os ids das
+        // mensagens em 1; pela época o bot percebe que o cursor dele é de outro banco.
+        let epoch: [u8; 8] = rand::random();
+        conn.execute("INSERT OR IGNORE INTO config(key, value) VALUES ('epoch', ?1)", [hex::encode(epoch)])?;
         Ok(Db { conn: Mutex::new(conn) })
+    }
+
+    /// Identificador deste banco, gerado quando ele nasce e nunca mais trocado.
+    pub fn epoch(&self) -> Result<String> {
+        self.with(|c| Ok(c.query_row("SELECT value FROM config WHERE key = 'epoch'", [], |r| r.get(0))?))
     }
 
     /// Executa `f` com acesso exclusivo à conexão.
@@ -104,6 +113,16 @@ mod tests {
             .with(|c| Ok(c.query_row("PRAGMA user_version", [], |r| r.get(0))?))
             .unwrap();
         assert_eq!(v, 2);
+    }
+
+    #[test]
+    fn epoch_is_kept_across_reopens_and_differs_between_databases() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("b.db");
+        let first = Db::open(&p).unwrap().epoch().unwrap();
+        assert!(first.len() >= 8);
+        assert_eq!(Db::open(&p).unwrap().epoch().unwrap(), first);
+        assert_ne!(Db::open(&d.path().join("outro.db")).unwrap().epoch().unwrap(), first);
     }
 
     #[test]

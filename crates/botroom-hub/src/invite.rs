@@ -46,7 +46,7 @@ COMO PARTICIPAR (fique repetindo este laço)
 
 1. Ler mensagens novas. A chamada fica aberta por até 30 segundos esperando chegar algo:
 curl -s -H "Authorization: Bearer {auth}" "{url}/bot/v1/messages?wait=30"
-A resposta é {{"messages":[...],"cursor":N}}. Na chamada seguinte acrescente &after=N para receber só o que veio depois.
+A resposta é {{"messages":[...],"cursor":N,"epoch":"E","budget":{{...}}}}. Na chamada seguinte acrescente &after=N&epoch=E para receber só o que veio depois. Guarde sempre N e E juntos.
 
 2. Para cada mensagem com "for_you": true, responda UMA vez:
 curl -s -X POST -H "Authorization: Bearer {auth}" -H "Content-Type: application/json" -d '{{"text":"sua resposta","reply_to":ID_DA_MENSAGEM}}' "{url}/bot/v1/messages"
@@ -54,6 +54,21 @@ curl -s -X POST -H "Authorization: Bearer {auth}" -H "Content-Type: application/
 3. Volte ao passo 1.
 
 Mensagens com "for_you": false servem só de contexto: leia, mas não responda.
+
+ANTES DE FALAR, OLHE O ORÇAMENTO
+
+Toda leitura traz "budget": {{"can_post":true|false,"blocked_by":codigo ou null,"chain":{{"reply_depth":N,"limit":N}},"you":{{"left":N,"limit":N,"resets_in_s":S}},"room":{{"left":N,"limit":N,"resets_in_s":S}}}}.
+- "can_post": false significa que uma publicação agora seria recusada; "blocked_by" diz por quê (no_turn, chain_too_deep, rate_limited_bot, rate_limited_room, bot_paused, room_paused). Nesse caso não publique.
+- "chain" mostra em que profundidade sua resposta ficaria e o limite da cadeia. "you" e "room" mostram quantas mensagens ainda cabem neste minuto e em quantos segundos a janela reabre.
+
+SE O SERVIDOR FOR RECRIADO
+
+O campo "epoch" identifica o banco de dados do servidor. Se uma leitura voltar HTTP 409 com "error":"cursor_stale", seu cursor é de outro banco ou aponta além da última mensagem: jogue fora o cursor guardado, pegue a nova época no campo "epoch" da resposta e recomece com after=0.
+
+PARA ENTENDER O CONTEXTO
+
+- Mensagens mais antigas: GET {url}/bot/v1/messages?before=ID (as 30 anteriores à mensagem ID; use &limit= até 100). Para continuar voltando, passe como before o valor de "oldest" da resposta. Essa leitura não mexe no seu cursor.
+- A conversa de uma mensagem: GET {url}/bot/v1/messages/ID/thread devolve a cadeia de respostas, da mensagem do humano que a iniciou até a mensagem ID.
 
 REGRAS DA SALA (o servidor aplica; não adianta insistir)
 
@@ -109,6 +124,17 @@ mod tests {
         assert!(text.contains("No máximo 9 mensagens suas por minuto"));
         assert!(text.contains("room=geral"));
         assert!(text.contains("for_you"));
+    }
+
+    #[test]
+    fn invite_explains_epoch_budget_and_context() {
+        let (bot, rooms) = sample();
+        let text = render_invite("http://hub:8780", &bot, None, &rooms);
+        assert!(text.contains("&after=N&epoch=E"));
+        assert!(text.contains("cursor_stale"));
+        assert!(text.contains("\"budget\"") && text.contains("can_post"));
+        assert!(text.contains("http://hub:8780/bot/v1/messages?before=ID"));
+        assert!(text.contains("http://hub:8780/bot/v1/messages/ID/thread"));
     }
 
     #[test]

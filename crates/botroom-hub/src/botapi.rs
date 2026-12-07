@@ -5,7 +5,7 @@ use crate::state::{AppState, Hub, RoomEvent};
 use crate::view::{member_json, member_status, message_json, post_error, rejection_message, ONLINE_WINDOW_MS};
 use crate::now_ms;
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Query, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Query, State};
 use axum::http::header::AUTHORIZATION;
 use axum::http::request::Parts;
 use axum::http::StatusCode;
@@ -23,6 +23,8 @@ use tokio::time::Instant;
 
 const MAX_WAIT_S: u64 = 60;
 const PAGE: u32 = 100;
+/// Tamanho padrão de uma página da leitura para trás.
+const BACK_PAGE: u32 = 30;
 const WINDOW_MS: i64 = 60_000;
 /// Linhas de auditoria de token inválido por origem, por minuto.
 const MAX_AUTH_FAIL_ROWS: usize = 5;
@@ -41,6 +43,7 @@ pub fn router() -> Router<AppState> {
         .route("/rules", get(rules))
         .route("/members", get(members))
         .route("/messages", get(read).post(post))
+        .route("/messages/{id}/thread", get(thread))
         .route("/avatar", put(set_avatar).layer(DefaultBodyLimit::max(4 * 1024 * 1024)))
         .fallback(|| async { ApiError::not_found() })
 }
@@ -129,7 +132,7 @@ async fn me(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json
         .map(|r| json!({ "slug": r.slug, "name": r.name, "paused": r.paused }))
         .collect();
     let fresh = st.db.get_member(bot.id)?.unwrap_or(bot);
-    Ok(Json(json!({ "bot": member_json(&st, &fresh, now_ms()), "rooms": rooms })))
+    Ok(Json(json!({ "bot": member_json(&st, &fresh, now_ms()), "rooms": rooms, "epoch": st.db.epoch()? })))
 }
 
 async fn rules(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<RoomQuery>) -> ApiResult<Json<Value>> {
@@ -166,7 +169,26 @@ async fn members(
 struct ReadQuery {
     room: Option<String>,
     after: Option<Id>,
+    /// Época em que o bot obteve o `after`; se não for a deste banco, o cursor não vale.
+    epoch: Option<String>,
+    /// Leitura para trás: mensagens anteriores a este id. Não mexe no cursor.
+    before: Option<Id>,
+    limit: Option<u32>,
     wait: Option<u64>,
+}
+
+fn cursor_stale(epoch: &str, detail: &str) -> ApiError {
+    ApiError::new(409, "cursor_stale")
+        .with_message(format!(
+            "{detail} Descarte o cursor guardado e recomece a leitura com after=0, usando a época informada no campo epoch."
+        ))
+        .with_field("epoch", epoch)
+}
+
+/// Página de mensagens no formato dos bots.
+fn bot_messages(st: &AppState, room: &Room, bot: &Member, msgs: &[Message]) -> ApiResult<Vec<Value>> {
+    let pending: HashSet<Id> = st.db.pending_turns(room.id, bot.id)?.iter().map(|t| t.message_id).collect();
+    msgs.iter().map(|m| bot_message_json(st, room, m, &pending)).collect()
 }
 
 /// Mantém o bot marcado como "em espera" enquanto existir; ao ser descartado
@@ -191,13 +213,41 @@ impl Drop for PollGuard {
 
 async fn read(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<ReadQuery>) -> ApiResult<Json<Value>> {
     let room = resolve_room(&st, &bot, q.room.as_deref())?;
+    let epoch = st.db.epoch()?;
+    if let Some(before) = q.before {
+        if q.after.is_some() {
+            return Err(ApiError::new(422, "invalid").with_message("Use before ou after, não os dois na mesma leitura."));
+        }
+        let msgs = st.db.messages_before(room.id, Some(before), q.limit.unwrap_or(BACK_PAGE).clamp(1, PAGE))?;
+        return Ok(Json(json!({
+            "messages": bot_messages(&st, &room, &bot, &msgs)?,
+            "oldest": msgs.first().map(|m| m.id),
+            "room": room.slug,
+            "epoch": epoch,
+            "budget": st.db.post_budget(room.id, bot.id, now_ms())?,
+        })));
+    }
+    if q.epoch.as_deref().is_some_and(|e| e != epoch) {
+        return Err(cursor_stale(&epoch, "Seu cursor é de outro banco de dados: o servidor foi recriado."));
+    }
+    let last = st.db.last_message_id(room.id)?;
     // `after` é também a confirmação de leitura: o cursor gravado avança até ele
     let after = match q.after {
+        Some(a) if a > last => {
+            return Err(cursor_stale(&epoch, &format!("O cursor after={a} está além da última mensagem da sala ({last}).")));
+        }
         Some(a) => {
             st.db.set_read_cursor(room.id, bot.id, a)?;
             a
         }
-        None => st.db.read_cursor(room.id, bot.id)?,
+        None => match st.db.read_cursor(room.id, bot.id)? {
+            // cursor impossível, gravado antes de existir a recusa acima
+            c if c > last => {
+                st.db.reset_read_cursor(room.id, bot.id)?;
+                0
+            }
+            c => c,
+        },
     };
     let deadline = Instant::now() + Duration::from_secs(q.wait.unwrap_or(0).min(MAX_WAIT_S));
     if st.hub.poll_count(bot.id) >= crate::state::MAX_POLLS_PER_BOT {
@@ -229,14 +279,32 @@ async fn read(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query
         }
     };
 
-    let pending: HashSet<Id> = st.db.pending_turns(room.id, bot.id)?.iter().map(|t| t.message_id).collect();
     let cursor = msgs.last().map(|m| m.id).unwrap_or(after);
-    let mut out = Vec::with_capacity(msgs.len());
-    for m in &msgs {
-        out.push(bot_message_json(&st, &room, m, &pending)?);
-    }
-    st.db.touch_member(bot.id, EntryMode::Http, now_ms())?;
-    Ok(Json(json!({ "messages": out, "cursor": cursor, "room": room.slug })))
+    let now = now_ms();
+    st.db.touch_member(bot.id, EntryMode::Http, now)?;
+    Ok(Json(json!({
+        "messages": bot_messages(&st, &room, &bot, &msgs)?,
+        "cursor": cursor,
+        "room": room.slug,
+        "epoch": epoch,
+        "budget": st.db.post_budget(room.id, bot.id, now)?,
+    })))
+}
+
+/// A conversa a que uma mensagem pertence: da mensagem que a iniciou até ela.
+async fn thread(State(st): State<AppState>, BotAuth(bot): BotAuth, Path(id): Path<Id>) -> ApiResult<Json<Value>> {
+    let chain = st.db.thread_of(id)?;
+    // mensagem de sala alheia responde como se não existisse
+    let room = chain
+        .last()
+        .and_then(|m| st.db.rooms_of_member(bot.id).ok()?.into_iter().find(|r| r.id == m.room_id))
+        .ok_or_else(|| ApiError::not_found().with_message("Mensagem não encontrada nas suas salas."))?;
+    Ok(Json(json!({
+        "messages": bot_messages(&st, &room, &bot, &chain)?,
+        "root": chain.first().map(|m| m.id),
+        "room": room.slug,
+        "epoch": st.db.epoch()?,
+    })))
 }
 
 #[derive(Deserialize)]
