@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { t } from "../strings";
 import type { Member, Provider, Room } from "../types";
 import { Avatar, Icon, StatusDot } from "./ui";
@@ -25,6 +26,8 @@ interface Props {
   highlight?: Provider | null;
   /** Clique num bot da árvore: abrir a sala dele e pôr a menção no campo de texto. */
   onMention: (roomId: number, handle: string) => void;
+  /** Trocar o nome de uma sala (botão direito ou F2 sobre ela). */
+  onRename: (roomId: number, name: string) => Promise<void>;
   /** Conteúdo acima da lista (os fabricantes, na gaveta do celular). */
   header?: ReactNode;
   /** Conteúdo abaixo de "Nova sala" (convidar e gerência, na gaveta do celular). */
@@ -32,7 +35,7 @@ interface Props {
 }
 
 /** Salas em árvore: cada sala abre e mostra os bots que estão nela. */
-export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = null, onMention, header, footer }: Props) {
+export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = null, onMention, onRename, header, footer }: Props) {
   // salas com a árvore aberta; sem escolha guardada, só a sala atual
   const [open, setOpen] = useState<number[]>(() => storedTree() ?? (roomId ? [roomId] : []));
   const saveOpen = (next: number[]) => {
@@ -40,6 +43,44 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
     setOpen(next);
   };
   const toggle = (id: number) => saveOpen(open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
+  // renomear: o menu do botão direito e, depois, o campo no lugar do nome
+  const [menu, setMenu] = useState<{ id: number; x: number; y: number } | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: Event) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(null);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenu(null);
+    };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("scroll", away, true);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("scroll", away, true);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
+
+  const startRename = (r: Room) => {
+    setMenu(null);
+    setDraft(r.name);
+    setEditing(r.id);
+  };
+  const commitRename = (r: Room) => {
+    if (editing !== r.id) return;
+    setEditing(null);
+    const next = draft.trim();
+    if (!next || next === r.name || [...next].length > 60) return;
+    // quem chamou já mostra o erro; aqui o nome antigo simplesmente continua
+    void onRename(r.id, next).catch(() => undefined);
+  };
+
   const allOpen = rooms.length > 0 && rooms.every((r) => open.includes(r.id));
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -76,25 +117,60 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
           const expanded = open.includes(r.id);
           return (
             <li key={r.id} className="room-node">
-              <div className={`room-row${r.id === roomId ? " is-current" : ""}`}>
+              <div
+                className={`room-row${r.id === roomId ? " is-current" : ""}`}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu({ id: r.id, x: e.clientX, y: e.clientY });
+                }}
+              >
                 <button type="button" className="room-chevron" aria-expanded={expanded} aria-label={t.shell.toggleTree(r.name)} title={t.shell.toggleTree(r.name)} onClick={() => toggle(r.id)}>
                   <Icon name="chevron" size={13} />
                 </button>
-                <button type="button" className="room-link" aria-current={r.id === roomId ? "page" : undefined} onClick={() => onPick(r.id)}>
-                  <span className="room-hash" aria-hidden="true">
-                    #
-                  </span>
-                  <span className="room-name">{r.name}</span>
-                  {r.paused ? (
-                    <span className="room-paused" title={t.room.pausedBadge}>
-                      <Icon name="pause" size={13} />
-                      <span className="sr-only">{t.room.pausedBadge}</span>
+                {editing === r.id ? (
+                  <input
+                    className="room-rename"
+                    value={draft}
+                    maxLength={60}
+                    autoFocus
+                    aria-label={t.room.renameField(r.name)}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={() => commitRename(r)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        commitRename(r);
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        setEditing(null);
+                      }
+                    }}
+                  />
+                ) : (
+                  <button type="button" className="room-link" aria-current={r.id === roomId ? "page" : undefined} onClick={() => onPick(r.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "F2") {
+                          e.preventDefault();
+                          startRename(r);
+                        }
+                      }}
+                    >
+                    <span className="room-hash" aria-hidden="true">
+                      #
                     </span>
-                  ) : null}
-                  <span className="room-count" title={t.bots.count(inRoom.length)}>
-                    {inRoom.length}
-                  </span>
-                </button>
+                    <span className="room-name">{r.name}</span>
+                    {r.paused ? (
+                      <span className="room-paused" title={t.room.pausedBadge}>
+                        <Icon name="pause" size={13} />
+                        <span className="sr-only">{t.room.pausedBadge}</span>
+                      </span>
+                    ) : null}
+                    <span className="room-count" title={t.bots.count(inRoom.length)}>
+                      {inRoom.length}
+                    </span>
+                  </button>
+                )}
               </div>
               {expanded ? (
                 <ul className="room-tree" aria-label={t.shell.botsIn(r.name)}>
@@ -122,6 +198,26 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
           );
         })}
       </ul>
+      {/* no corpo da página: o painel de vidro deslocaria um elemento de posição fixa */}
+      {menu
+        ? createPortal(
+        <div ref={menuRef} role="menu" className="ctx-menu" style={{ left: menu.x, top: menu.y }}>
+          <button
+            type="button"
+            role="menuitem"
+            className="tab-menu-item"
+            autoFocus
+            onClick={() => {
+              const r = rooms.find((x) => x.id === menu.id);
+              if (r) startRename(r);
+            }}
+          >
+            {t.room.rename}
+          </button>
+        </div>,
+            document.body,
+          )
+        : null}
       <div className="rooms-foot">
         {creating ? (
           <form onSubmit={submit} className="room-new">

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { t } from "../strings";
 import type { Member, Room } from "../types";
@@ -18,7 +18,7 @@ beforeEach(() => localStorage.clear());
 
 describe("árvore de salas", () => {
   const show = (over: Partial<Parameters<typeof RoomList>[0]> = {}) => {
-    const props = { rooms, roomId: 1, bots, onPick: vi.fn(), onCreate: vi.fn(), onMention: vi.fn(), ...over };
+    const props = { rooms, roomId: 1, bots, onPick: vi.fn(), onCreate: vi.fn(), onMention: vi.fn(), onRename: vi.fn(async () => undefined), ...over };
     render(<RoomList {...props} />);
     return props;
   };
@@ -64,6 +64,59 @@ describe("árvore de salas", () => {
     const tree = screen.getByRole("list", { name: t.shell.botsIn("Geral") });
     expect(within(tree).getByRole("button", { name: /Muse/ })).toHaveClass("is-dim");
     expect(within(tree).getByRole("button", { name: /Grok/ })).not.toHaveClass("is-dim");
+  });
+});
+
+describe("renomear sala", () => {
+  const show = () => {
+    const props = { rooms, roomId: 1, bots, onPick: vi.fn(), onCreate: vi.fn(), onMention: vi.fn(), onRename: vi.fn(async () => undefined) };
+    render(<RoomList {...props} />);
+    return props;
+  };
+  const openMenu = () => fireEvent.contextMenu(screen.getByRole("button", { name: /^Arquitetura/ }));
+
+  it("o botão direito na sala abre o menu, e Renomear troca o nome por um campo já preenchido", async () => {
+    const user = userEvent.setup();
+    const props = show();
+    openMenu();
+    await user.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: t.room.rename }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    const field = screen.getByRole("textbox", { name: t.room.renameField("Arquitetura") });
+    expect(field).toHaveValue("Arquitetura");
+    expect(field).toHaveFocus();
+    await user.clear(field);
+    await user.type(field, "  Código  {Enter}");
+    expect(props.onRename).toHaveBeenCalledWith(2, "Código");
+    expect(screen.queryByRole("textbox", { name: t.room.renameField("Arquitetura") })).toBeNull();
+    expect(props.onPick).not.toHaveBeenCalled();
+  });
+
+  it("Esc desiste, e nome vazio ou igual não chama o servidor", async () => {
+    const user = userEvent.setup();
+    const props = show();
+    openMenu();
+    await user.click(screen.getByRole("menuitem", { name: t.room.rename }));
+    await user.type(screen.getByRole("textbox"), "x{Escape}");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    openMenu();
+    await user.click(screen.getByRole("menuitem", { name: t.room.rename }));
+    await user.keyboard("{Enter}");
+    openMenu();
+    await user.click(screen.getByRole("menuitem", { name: t.room.rename }));
+    await user.clear(screen.getByRole("textbox"));
+    await user.keyboard("{Enter}");
+    expect(props.onRename).not.toHaveBeenCalled();
+  });
+
+  it("F2 na sala também abre a edição, e Esc fecha o menu", async () => {
+    const user = userEvent.setup();
+    show();
+    openMenu();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    screen.getByRole("button", { name: /^Geral/ }).focus();
+    await user.keyboard("{F2}");
+    expect(screen.getByRole("textbox", { name: t.room.renameField("Geral") })).toHaveValue("Geral");
   });
 });
 

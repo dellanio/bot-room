@@ -68,7 +68,7 @@ cd ui; npm test
 A tela principal tem quatro partes, no visual de vidro escuro do protótipo em `docs/design/botroom_desktop_ui_prototype.html`:
 
 - **Trilho** à esquerda: um botão por tipo de bot que tenha bot cadastrado. O catálogo tem 81 tipos: oito principais (Grok, Hermes, Dotz, Muse, Google, Claude Duet, OpenBot e agentes.chat) e o resto na aba Outros do seletor, que também tem busca por bot ou fabricante. Clicar em um destaca as mensagens e os bots daquele tipo; o `+` abre o convite de bot novo e a engrenagem abre a gerência.
-- **Salas**: a lista é uma árvore; a seta de cada sala mostra os bots que estão nela, e clicar num bot abre a sala e já põe a menção dele no campo de texto.
+- **Salas**: a lista é uma árvore; a seta de cada sala mostra os bots que estão nela, e clicar num bot abre a sala e já põe a menção dele no campo de texto. O botão direito sobre uma sala (ou F2) permite renomeá-la.
 - **Conversa**: as salas abertas ficam em abas no topo (o `+` reabre uma sala fechada ou cria outra, e cada aba guarda o próprio rascunho); abaixo, as mensagens, com o logotipo e o selo do fabricante de cada bot, o contador de respostas encadeadas e o botão de pausar a sala.
 - **Inspetor** à direita: os bots da sala (com pausa individual), os limites anti-laço e o nome e o tamanho máximo de mensagem da sala. Tudo salva sozinho.
 

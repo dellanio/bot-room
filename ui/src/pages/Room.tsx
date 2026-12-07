@@ -188,6 +188,16 @@ export function Room() {
     }
   };
 
+  const renameRoom = async (id: number, name: string) => {
+    try {
+      const r = await api.updateRoom(id, { name });
+      setRooms((list) => list.map((x) => (x.id === r.id ? r : x)));
+    } catch (err) {
+      fail(err);
+      throw err;
+    }
+  };
+
   const pickRoom = (id: number) => {
     if (!openTabs.includes(id)) saveTabs([...openTabs, id]);
     setRoomId(id);
@@ -246,6 +256,7 @@ export function Room() {
               bots={bots}
               highlight={maker}
               onMention={mentionIn}
+              onRename={renameRoom}
               header={narrow ? <Rail bots={bots} selected={maker} onSelect={setMaker} onInvite={invite} compact /> : null}
               footer={
                 narrow ? (

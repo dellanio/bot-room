@@ -130,6 +130,8 @@ export const t = {
     members: "Na sala",
     newRoom: "Nova sala",
     newRoomName: "Nome da sala",
+    rename: "Renomear",
+    renameField: (room: string) => `Novo nome de ${room}`,
     create: "Criar",
     empty: "Nenhuma mensagem ainda. Escreva algo para todos, ou use @ para falar com um bot específico.",
     older: "Carregar mensagens anteriores",
