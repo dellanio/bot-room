@@ -270,3 +270,5 @@ dialog.drawer-right .drawer-body { padding-right: max(1rem, env(safe-area-inset-
   background: var(--solid); border: 1px solid var(--glass-border-strong); border-radius: 12px; box-shadow: var(--shadow-modal);
 }
 .room-rename { flex: 1; min-width: 0; min-height: 2rem; margin: 0.2rem 0.3rem 0.2rem 0; padding: 0.2rem 0.5rem; font-size: 0.8125rem; font-weight: 600; }
+
+.rooms-empty { margin: 0; padding: 0.5rem 0.75rem; font-size: 0.8125rem; }
