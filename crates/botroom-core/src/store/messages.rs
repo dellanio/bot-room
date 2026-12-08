@@ -72,7 +72,8 @@ pub struct RateBudget {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChainBudget {
-    /// Profundidade que a resposta do bot teria; nulo quando ele não tem a vez.
+    /// Profundidade que a resposta do bot teria; nulo quando nada espera resposta dele
+    /// (o que ele publicar é mensagem nova, de profundidade 0).
     pub reply_depth: Option<u32>,
     pub limit: u32,
 }
@@ -220,13 +221,14 @@ fn post(
         params![room_id, since],
         |r| r.get(0),
     )?;
-    // resposta de humano a uma mensagem que não existe nesta sala é ignorada
-    let reply_to = match (author.kind, reply_to) {
-        (MemberKind::Human, Some(id)) => tx
-            .query_row("SELECT id FROM messages WHERE id = ?1 AND room_id = ?2", [id, room_id], |r| r.get(0))
+    // resposta a uma mensagem que não existe nesta sala é ignorada: vira mensagem nova
+    let reply_depth: Option<u32> = match reply_to {
+        Some(id) => tx
+            .query_row("SELECT depth FROM messages WHERE id = ?1 AND room_id = ?2", [id, room_id], |r| r.get(0))
             .optional()?,
-        (_, r) => r,
+        None => None,
     };
+    let reply_to = reply_to.filter(|_| reply_depth.is_some());
 
     let verdict = evaluate(&PostInput {
         settings: &room.settings,
@@ -236,6 +238,7 @@ fn post(
         mention_all: mentions.all,
         mentioned: &mentioned,
         reply_to,
+        reply_depth,
         pending: &pending,
         author_msgs_last_min: author_msgs,
         room_bot_msgs_last_min: room_bot_msgs,
@@ -462,11 +465,10 @@ impl Db {
                 Some("room_paused")
             } else {
                 match reply_depth {
-                    None => Some("no_turn"),
                     Some(d) if d > s.max_chain_depth => Some("chain_too_deep"),
-                    Some(_) if you.left == 0 => Some("rate_limited_bot"),
-                    Some(_) if all.left == 0 => Some("rate_limited_room"),
-                    Some(_) => None,
+                    _ if you.left == 0 => Some("rate_limited_bot"),
+                    _ if all.left == 0 => Some("rate_limited_room"),
+                    _ => None,
                 }
             };
             Ok(Budget {

@@ -24,8 +24,17 @@ pub fn client() -> reqwest::Client {
     reqwest::Client::builder().cookie_store(true).build().unwrap()
 }
 
+/// Hub em português, o idioma em que os testes antigos conferem os textos.
 pub async fn spawn() -> TestHub {
+    spawn_lang(Some("pt-BR")).await
+}
+
+/// Hub com o idioma já gravado na pasta de dados, ou sem nenhum (instalação nova).
+pub async fn spawn_lang(lang: Option<&str>) -> TestHub {
     let dir = tempfile::tempdir().unwrap();
+    if let Some(code) = lang {
+        std::fs::write(dir.path().join("lang"), code).unwrap();
+    }
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let base = format!("http://{addr}");

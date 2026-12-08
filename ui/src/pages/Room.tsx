@@ -330,7 +330,7 @@ export function Room() {
                   {error}
                 </p>
               ) : null}
-              <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} highlight={maker} />
+              <MessageList messages={messages} notices={notices} handles={handles} names={names} selfId={me.id} selfAvatarUrl={me.avatar_url} hasOlder={roomId ? hasOlder[roomId] : false} onLoadOlder={loadOlder} highlight={maker} />
               <Composer members={members} maxChars={room?.settings.max_message_chars ?? 8000} onSend={send} roomId={roomId} mention={mention} />
             </div>
           </section>

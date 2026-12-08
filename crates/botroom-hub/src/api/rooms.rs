@@ -49,7 +49,7 @@ pub fn slugify(name: &str) -> String {
     if out.is_empty() { "sala".into() } else { out }
 }
 
-fn validate_settings(s: &RoomSettings) -> ApiResult<()> {
+fn validate_settings(lang: crate::lang::Lang, s: &RoomSettings) -> ApiResult<()> {
     let ok = (1..=50).contains(&s.max_chain_depth)
         && (1..=120).contains(&s.bot_msgs_per_min)
         && (1..=600).contains(&s.room_msgs_per_min)
@@ -57,10 +57,7 @@ fn validate_settings(s: &RoomSettings) -> ApiResult<()> {
     if ok {
         Ok(())
     } else {
-        Err(ApiError::new(422, "invalid_settings").with_message(
-            "Limites fora da faixa: cadeia de 1 a 50, mensagens por minuto de 1 a 120 por bot e de 1 a 600 por sala, \
-             tamanho de 100 a 32000 caracteres.",
-        ))
+        Err(ApiError::new(422, "invalid_settings").with_message(crate::texts::invalid_settings(lang)))
     }
 }
 
@@ -112,7 +109,7 @@ async fn update(
 ) -> ApiResult<Json<Room>> {
     let before = room_or_404(&st, id)?;
     if let Some(s) = &body.settings {
-        validate_settings(s)?;
+        validate_settings(st.lang(), s)?;
     }
     let room = st.db.update_room(id, body.name.as_deref(), body.settings.as_ref(), body.paused)?;
     let now = now_ms();
@@ -197,7 +194,7 @@ async fn remove_member(
 ) -> ApiResult<StatusCode> {
     room_or_404(&st, id)?;
     if st.db.owner()?.is_some_and(|o| o.id == member_id) {
-        return Err(ApiError::new(422, "owner_stays").with_message("O dono não pode sair da própria sala."));
+        return Err(ApiError::new(422, "owner_stays").with_message(crate::texts::owner_stays(st.lang())));
     }
     st.db.remove_from_room(id, member_id)?;
     st.hub.publish(RoomEvent::RoomUpdated { room_id: id });

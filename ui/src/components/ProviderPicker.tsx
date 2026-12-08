@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { PROVIDERS, ProviderIcon, providerOf, type ProviderInfo } from "../providers";
 import { t } from "../strings";
 import type { Provider } from "../types";
@@ -13,10 +13,14 @@ const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
  * Seletor do tipo de bot: os principais numa aba, o resto do catálogo na outra,
  * e uma busca que procura nas duas pelo nome do bot ou do fabricante.
  */
-export function ProviderPicker({ value, onChange, disabled }: { value: Provider; onChange: (p: Provider) => void; disabled?: boolean }) {
+export function ProviderPicker({ value, onChange, disabled, undecided = false }: { value: Provider; onChange: (p: Provider) => void; disabled?: boolean; /** Ninguém escolheu ainda: nada aparece marcado. */ undecided?: boolean }) {
   const [group, setGroup] = useState<Group>(value === "other" ? "main" : providerOf(value).group);
   const [query, setQuery] = useState("");
   const panelId = useId();
+  // o tipo pode mudar por fora (descoberto pelo nome): a aba acompanha para ele ficar à vista
+  useEffect(() => {
+    if (value !== "other") setGroup(providerOf(value).group);
+  }, [value]);
   const q = fold(query.trim());
   const shown = q ? PROVIDERS.filter((p) => fold(p.name).includes(q) || fold(p.maker).includes(q)) : PROVIDERS.filter((p) => p.group === group);
 
@@ -49,8 +53,8 @@ export function ProviderPicker({ value, onChange, disabled }: { value: Provider;
       </div>
       <div id={panelId} role="tabpanel" className="maker-grid">
         {shown.map((p) => (
-          <label key={p.id} className={`maker-option${value === p.id ? " is-current" : ""}`} style={{ ["--maker" as string]: p.accent }} title={p.maker === p.name ? p.name : `${p.name} · ${p.maker}`}>
-            <input type="radio" name="provider" className="sr-only" value={p.id} checked={value === p.id} onChange={() => onChange(p.id)} />
+          <label key={p.id} className={`maker-option${!undecided && value === p.id ? " is-current" : ""}`} style={{ ["--maker" as string]: p.accent }} title={p.maker === p.name ? p.name : `${p.name} · ${p.maker}`}>
+            <input type="radio" name="provider" className="sr-only" value={p.id} checked={!undecided && value === p.id} onChange={() => onChange(p.id)} />
             <ProviderIcon provider={p.id} size={24} />
             <span>{p.name}</span>
           </label>

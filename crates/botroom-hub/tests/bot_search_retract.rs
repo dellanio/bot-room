@@ -130,8 +130,8 @@ async fn retraction_cancels_the_turns_the_message_gave() {
     assert_eq!(s.req(Method::DELETE, &grok, &format!("/bot/v1/messages/{a}")).send().await.unwrap().status(), 200);
     let after = s.get_ok(&claude, "/bot/v1/messages?after=0").await;
     assert_eq!(after["messages"][1]["for_you"], false);
-    assert_eq!(after["budget"]["blocked_by"], "no_turn");
-    // retirar não devolve a vez nem o limite de ritmo de quem retirou
+    assert!(after["budget"]["chain"]["reply_depth"].is_null(), "nada mais espera resposta do claude: {after}");
+    // retirar não devolve o limite de ritmo de quem retirou
     let mine = s.get_ok(&grok, "/bot/v1/messages?after=0").await;
-    assert_eq!((mine["budget"]["blocked_by"].as_str(), mine["budget"]["you"]["left"].as_i64()), (Some("no_turn"), Some(5)));
+    assert_eq!((mine["budget"]["can_post"].as_bool(), mine["budget"]["you"]["left"].as_i64()), (Some(true), Some(5)));
 }

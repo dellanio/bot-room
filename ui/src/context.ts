@@ -8,6 +8,8 @@ export interface AppCtx {
   me: Member;
   /** A sessão caiu: volta para a tela de entrada. */
   onAuthLost: () => void;
+  /** O dono mudou algo em si mesmo (a foto): a tela passa a usar os dados novos. */
+  onMeChanged?: (me: Member) => void;
 }
 
 export const AppContext = createContext<AppCtx | null>(null);

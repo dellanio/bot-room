@@ -34,7 +34,7 @@ pub async fn issue(
 ) -> ApiResult<Json<Value>> {
     let now = now_ms();
     if st.hub.login_blocked(addr.ip(), "local_secret", now) {
-        return Err(throttled());
+        return Err(throttled(&st));
     }
     let ok = ticket_allowed_from(addr.ip()) && constant_time_eq(body.secret.trim().as_bytes(), st.panel_secret.as_bytes());
     if !ok {

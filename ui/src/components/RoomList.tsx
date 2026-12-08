@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { shownProvider } from "../providers";
 import { t } from "../strings";
 import type { Member, Provider, Room } from "../types";
 import { Avatar, Icon, StatusDot } from "./ui";
@@ -81,7 +82,9 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
     void onRename(r.id, next).catch(() => undefined);
   };
 
-  const allOpen = rooms.length > 0 && rooms.every((r) => open.includes(r.id));
+  // com um tipo escolhido no trilho, só entram as salas em que há bot dele
+  const shown = highlight === null ? rooms : rooms.filter((r) => bots.some((b) => b.rooms?.includes(r.id) && shownProvider(b) === highlight));
+  const allOpen = shown.length > 0 && shown.every((r) => open.includes(r.id));
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,13 +109,14 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
       {header}
       <div className="rooms-head">
         <h2>{t.room.rooms}</h2>
-        <span className="glass-pill count-pill">{t.shell.roomCount(rooms.length)}</span>
-        <button type="button" className="btn btn-icon rooms-toggle" aria-label={t.shell.toggleAllTrees} title={t.shell.toggleAllTrees} onClick={() => saveOpen(allOpen ? [] : rooms.map((r) => r.id))}>
+        <span className="glass-pill count-pill">{t.shell.roomCount(shown.length)}</span>
+        <button type="button" className="btn btn-icon rooms-toggle" aria-label={t.shell.toggleAllTrees} title={t.shell.toggleAllTrees} onClick={() => saveOpen(allOpen ? [] : shown.map((r) => r.id))}>
           <Icon name="unfold" size={15} />
         </button>
       </div>
+      {highlight !== null && shown.length === 0 ? <p className="muted rooms-empty">{t.shell.filterEmpty}</p> : null}
       <ul className="rooms-list">
-        {rooms.map((r) => {
+        {shown.map((r) => {
           const inRoom = bots.filter((b) => b.rooms?.includes(r.id));
           const expanded = open.includes(r.id);
           return (
@@ -178,11 +182,11 @@ export function RoomList({ rooms, roomId, onPick, onCreate, bots, highlight = nu
                     <li key={b.id} className="tree-item">
                       <button
                         type="button"
-                        className={`tree-bot${b.paused || (highlight !== null && b.provider !== highlight) ? " is-dim" : ""}`}
+                        className={`tree-bot${b.paused || (highlight !== null && shownProvider(b) !== highlight) ? " is-dim" : ""}`}
                         title={t.shell.mentionTip(b.handle)}
                         onClick={() => onMention(r.id, b.handle)}
                       >
-                        <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} size={18} />
+                        <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} guess size={18} />
                         <span className="tree-bot-name">{b.name}</span>
                         <span className="tree-at" aria-hidden="true">
                           @

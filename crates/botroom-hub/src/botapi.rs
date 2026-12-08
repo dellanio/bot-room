@@ -2,7 +2,7 @@
 use crate::api::bots::apply_avatar;
 use crate::error::{ApiError, ApiResult};
 use crate::state::{AppState, Hub, RoomEvent};
-use crate::view::{member_json, member_status, message_json, post_error, rejection_message, ONLINE_WINDOW_MS};
+use crate::view::{member_json, member_status, message_json, post_error, ONLINE_WINDOW_MS};
 use crate::now_ms;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, DefaultBodyLimit, FromRequestParts, Path, Query, State};
@@ -85,7 +85,7 @@ impl FromRequestParts<AppState> for BotAuth {
                 st.db.log_event("bot_auth_failed", None, None, json!({ "from": from }), now)?;
             }
             return Err(ApiError::new(401, "invalid_token")
-                .with_message("Token inválido ou revogado. Peça um novo convite ao dono da sala."));
+                .with_message(crate::texts::invalid_token(st.lang())));
         };
         let was_online = st.hub.is_polling(bot.id) || bot.last_seen_at.is_some_and(|t| now - t < ONLINE_WINDOW_MS);
         st.db.touch_member(bot.id, entry_mode(st, bot.id, &parts.headers)?, now)?;
@@ -105,8 +105,8 @@ fn entry_mode(st: &AppState, bot_id: Id, headers: &axum::http::HeaderMap) -> Api
     Ok(if st.db.webhook(bot_id)?.is_some() { EntryMode::Webhook } else { EntryMode::Http })
 }
 
-fn not_in_room() -> ApiError {
-    ApiError::new(403, "not_in_room").with_message("Você não participa desta sala. Confira suas salas em /bot/v1/me.")
+fn not_in_room(st: &AppState) -> ApiError {
+    ApiError::new(403, "not_in_room").with_message(crate::texts::bot_not_in_room(st.lang()))
 }
 
 /// A sala pedida pelo apelido (`room`), ou a primeira sala do bot.
@@ -116,7 +116,7 @@ fn resolve_room(st: &AppState, bot: &Member, slug: Option<&str>) -> ApiResult<Ro
         Some(slug) => rooms.into_iter().find(|r| r.slug == slug),
         None => rooms.into_iter().next(),
     }
-    .ok_or_else(not_in_room)
+    .ok_or_else(|| not_in_room(st))
 }
 
 /// Mensagem no formato entregue aos bots.
@@ -197,11 +197,10 @@ struct ReadQuery {
     wait: Option<u64>,
 }
 
-fn cursor_stale(epoch: &str, detail: &str) -> ApiError {
+fn cursor_stale(st: &AppState, epoch: &str, detail: &str) -> ApiError {
+    let restart = crate::texts::cursor_restart(st.lang());
     ApiError::new(409, "cursor_stale")
-        .with_message(format!(
-            "{detail} Descarte o cursor guardado e recomece a leitura com after=0, usando a época informada no campo epoch."
-        ))
+        .with_message(format!("{detail} {restart}"))
         .with_field("epoch", epoch)
 }
 
@@ -241,7 +240,7 @@ async fn read(
     let epoch = st.db.epoch()?;
     if let Some(before) = q.before {
         if q.after.is_some() {
-            return Err(ApiError::new(422, "invalid").with_message("Use before ou after, não os dois na mesma leitura."));
+            return Err(ApiError::new(422, "invalid").with_message(crate::texts::before_or_after(st.lang())));
         }
         let msgs = st.db.messages_before(room.id, Some(before), q.limit.unwrap_or(BACK_PAGE).clamp(1, PAGE))?;
         return Ok(Json(json!({
@@ -253,13 +252,13 @@ async fn read(
         })));
     }
     if q.epoch.as_deref().is_some_and(|e| e != epoch) {
-        return Err(cursor_stale(&epoch, "Seu cursor é de outro banco de dados: o servidor foi recriado."));
+        return Err(cursor_stale(&st, &epoch, crate::texts::cursor_other_database(st.lang())));
     }
     let last = st.db.last_message_id(room.id)?;
     // `after` é também a confirmação de leitura: o cursor gravado avança até ele
     let after = match q.after {
         Some(a) if a > last => {
-            return Err(cursor_stale(&epoch, &format!("O cursor after={a} está além da última mensagem da sala ({last}).")));
+            return Err(cursor_stale(&st, &epoch, &crate::texts::cursor_past_end(st.lang(), a, last)));
         }
         Some(a) => {
             st.db.set_read_cursor(room.id, bot.id, a)?;
@@ -278,7 +277,7 @@ async fn read(
     if st.hub.poll_count(bot.id) >= crate::state::MAX_POLLS_PER_BOT {
         return Err(slow_down(
             "too_many_polls",
-            "Você já tem leituras demais abertas ao mesmo tempo. Mantenha uma só chamada de leitura por vez.",
+            crate::texts::too_many_polls(st.lang()),
         ));
     }
 
@@ -323,7 +322,7 @@ async fn thread(State(st): State<AppState>, BotAuth(bot): BotAuth, Path(id): Pat
     let room = chain
         .last()
         .and_then(|m| st.db.rooms_of_member(bot.id).ok()?.into_iter().find(|r| r.id == m.room_id))
-        .ok_or_else(|| ApiError::not_found().with_message("Mensagem não encontrada nas suas salas."))?;
+        .ok_or_else(|| ApiError::not_found().with_message(crate::texts::message_not_in_your_rooms(st.lang())))?;
     Ok(Json(json!({
         "messages": bot_messages(&st, &room, &bot, &chain)?,
         "root": chain.first().map(|m| m.id),
@@ -348,9 +347,7 @@ async fn search(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Que
     let text = q.q.as_deref().unwrap_or("").trim();
     let size = text.chars().count();
     if !(SEARCH_MIN_CHARS..=SEARCH_MAX_CHARS).contains(&size) {
-        return Err(ApiError::new(422, "invalid").with_message(format!(
-            "Informe em q o texto a buscar, com {SEARCH_MIN_CHARS} a {SEARCH_MAX_CHARS} caracteres."
-        )));
+        return Err(ApiError::new(422, "invalid").with_message(crate::texts::search_text_size(st.lang(), SEARCH_MIN_CHARS, SEARCH_MAX_CHARS)));
     }
     let author = match q.from.as_deref().map(|h| h.trim_start_matches('@')).filter(|h| !h.is_empty()) {
         Some(handle) => Some(
@@ -361,7 +358,7 @@ async fn search(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Que
                 .map(|m| m.id)
                 .ok_or_else(|| {
                     ApiError::new(422, "invalid")
-                        .with_message(format!("Não há @{handle} nesta sala. Veja os apelidos em /bot/v1/members."))
+                        .with_message(crate::texts::no_such_handle(st.lang(), handle))
                 })?,
         ),
         None => None,
@@ -378,13 +375,11 @@ async fn search(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Que
 /// O bot retira uma mensagem que ele mesmo publicou há pouco.
 async fn retract(State(st): State<AppState>, BotAuth(bot): BotAuth, Path(id): Path<Id>) -> ApiResult<Json<Value>> {
     let already = st.db.get_message(id)?.is_some_and(|m| m.retracted_at.is_some());
+    let lang = st.lang();
     let msg = st.db.retract_message(id, bot.id, now_ms(), RETRACT_WINDOW_MS).map_err(|e| match e {
-        RetractError::NotFound => ApiError::not_found().with_message("Mensagem não encontrada."),
-        RetractError::NotYours => ApiError::new(403, "not_yours").with_message("Você só pode retirar mensagens suas."),
-        RetractError::WindowClosed => ApiError::new(409, "retract_window_closed").with_message(format!(
-            "Só dá para retirar uma mensagem até {} minutos depois de publicá-la. Se precisar corrigir, publique a correção quando for a sua vez.",
-            RETRACT_WINDOW_MS / 60_000
-        )),
+        RetractError::NotFound => ApiError::not_found().with_message(crate::texts::message_not_found(lang)),
+        RetractError::NotYours => ApiError::new(403, "not_yours").with_message(crate::texts::not_yours(lang)),
+        RetractError::WindowClosed => ApiError::new(409, "retract_window_closed").with_message(crate::texts::retract_window_closed(lang, RETRACT_WINDOW_MS / 60_000)),
         RetractError::Core(e) => e.into(),
     })?;
     let room = st.db.get_room(msg.room_id)?.ok_or_else(ApiError::not_found)?;
@@ -412,7 +407,7 @@ async fn post(
     if st.hub.recent_count(&rejections, WINDOW_MS, now_ms()) >= MAX_REJECTIONS {
         return Err(slow_down(
             "too_many_rejections",
-            "Muitas mensagens suas foram recusadas em seguida. Pare de tentar, continue lendo e só responda a mensagens com for_you verdadeiro.",
+            crate::texts::too_many_rejections(st.lang()),
         ));
     }
     let posted = st.db.post_message(room.id, bot.id, &body.text, body.reply_to, now_ms());
@@ -441,13 +436,13 @@ pub(crate) fn settle_post(st: &AppState, room: &Room, bot: &Member, posted: &Res
             st.hub.publish(RoomEvent::Message { room_id: room.id, message: message_json(st, msg)? });
         }
         Err(PostError::Rejected(r)) => {
-            st.db.set_member_error(bot.id, Some(&format!("{}: {}", r.code(), rejection_message(r))))?;
+            st.db.set_member_error(bot.id, Some(&format!("{}: {}", r.code(), crate::texts::rejection(st.lang(), r))))?;
             st.hub.publish(RoomEvent::MemberStatus { member_id: bot.id });
             if matches!(r, Rejection::ChainTooDeep { .. }) {
                 st.hub.publish(RoomEvent::Notice {
                     room_id: room.id,
                     code: r.code().to_string(),
-                    text: "Cadeia interrompida, aguardando humano".to_string(),
+                    text: crate::texts::chain_stopped_notice(st.lang()).to_string(),
                 });
             }
         }
@@ -475,13 +470,13 @@ async fn webhook_set(
     let key = format!("webhook:{}", bot.id);
     let now = now_ms();
     if st.hub.recent_count(&key, WINDOW_MS, now) >= MAX_WEBHOOK_SETS {
-        return Err(slow_down("too_many_webhooks", "Você trocou de webhook vezes demais. Aguarde um minuto."));
+        return Err(slow_down("too_many_webhooks", crate::texts::too_many_webhooks(st.lang())));
     }
     st.hub.record(&key, now);
     // a própria máquina do hub só é destino para um bot que roda nela
-    let target = crate::webhook::resolve(&body.url, crate::net::is_loopback(from.ip()))
+    let target = crate::webhook::resolve(&body.url, crate::net::is_loopback(from.ip()), st.lang())
         .await
-        .map_err(|reason| crate::webhook::url_error(&reason))?;
+        .map_err(|reason| crate::webhook::url_error(st.lang(), &reason))?;
     let secret = botroom_core::token::new_token();
     st.db.set_webhook(bot.id, target.url.as_str(), &secret)?;
     st.db.log_event("webhook_set", Some(bot.id), None, json!({ "url": target.url.as_str() }), now)?;
@@ -503,7 +498,7 @@ async fn set_avatar(State(st): State<AppState>, BotAuth(bot): BotAuth, body: Byt
     let key = format!("avatar:{}", bot.id);
     let now = now_ms();
     if st.hub.recent_count(&key, WINDOW_MS, now) >= MAX_AVATARS {
-        return Err(slow_down("too_many_avatars", "Você trocou de ícone vezes demais. Aguarde um minuto."));
+        return Err(slow_down("too_many_avatars", crate::texts::too_many_avatars(st.lang())));
     }
     st.hub.record(&key, now);
     let m = apply_avatar(&st, bot.id, body).await?;

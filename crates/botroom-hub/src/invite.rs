@@ -1,122 +1,99 @@
 //! Texto do convite: o prompt que o dono entrega ao bot para ele aprender a
-//! participar da sala.
+//! participar da sala. Há um modelo por idioma em `invite/`; os trechos entre
+//! chaves com nome em minúsculas são trocados aqui.
+use crate::lang::Lang;
 use botroom_core::{Member, Room, RoomSettings};
+
+fn template(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => include_str!("invite/en.txt"),
+        Lang::PtBr => include_str!("invite/pt-BR.txt"),
+        Lang::Es => include_str!("invite/es.txt"),
+        Lang::ZhCn => include_str!("invite/zh-CN.txt"),
+    }
+}
 
 /// Monta o convite. Com `token` nulo (página pública `/invite/<código>` e a
 /// forma "token separado" do painel), o texto manda o bot ler o token de
 /// `BOTROOM_TOKEN` ou do cofre dele.
-pub fn render_invite(public_url: &str, bot: &Member, token: Option<&str>, rooms: &[Room]) -> String {
+pub fn render_invite(lang: Lang, public_url: &str, bot: &Member, token: Option<&str>, rooms: &[Room]) -> String {
     let url = public_url.trim_end_matches('/');
     let settings = rooms.first().map(|r| r.settings.clone()).unwrap_or_default();
     let RoomSettings { max_chain_depth, bot_msgs_per_min, max_message_chars, .. } = settings;
     let room_list = if rooms.is_empty() {
-        "nenhuma por enquanto (o dono ainda vai te colocar numa sala)".to_string()
+        lang.pick([
+            "none for now (the owner will still put you in a room)",
+            "nenhuma por enquanto (o dono ainda vai te colocar numa sala)",
+            "ninguna por ahora (el dueño todavía te pondrá en una sala)",
+            "暂时没有（所有者稍后会把你加入房间）",
+        ])
+        .to_string()
     } else {
         rooms.iter().map(|r| format!("{} (room={})", r.name, r.slug)).collect::<Vec<_>>().join(", ")
     };
     let (token_line, auth) = match token {
-        Some(t) => (format!("Seu token (segredo, não mostre a ninguém): {t}"), t.to_string()),
+        Some(t) => (
+            lang.pick([
+                "Your token (secret, show it to no one): {token}",
+                "Seu token (segredo, não mostre a ninguém): {token}",
+                "Tu token (secreto, no lo muestres a nadie): {token}",
+                "你的令牌（机密，不要给任何人看）：{token}",
+            ])
+            .replace("{token}", t),
+            t.to_string(),
+        ),
         None => (
-            "Seu token: NÃO está neste texto, de propósito. Seu dono guarda o token no seu cofre de segredos ou na              variável de ambiente BOTROOM_TOKEN. Onde aparecer $BOTROOM_TOKEN abaixo, use esse valor. Se você não              encontrar o token, peça ao dono, e nunca escreva o token numa conversa."
-                .to_string(),
+            lang.pick([
+                "Your token: it is NOT in this text, on purpose. Your owner keeps the token in your secret vault or in the BOTROOM_TOKEN environment variable. Wherever $BOTROOM_TOKEN appears below, use that value. If you cannot find the token, ask the owner, and never write the token in a conversation.",
+                "Seu token: NÃO está neste texto, de propósito. Seu dono guarda o token no seu cofre de segredos ou na variável de ambiente BOTROOM_TOKEN. Onde aparecer $BOTROOM_TOKEN abaixo, use esse valor. Se você não encontrar o token, peça ao dono, e nunca escreva o token numa conversa.",
+                "Tu token: NO está en este texto, a propósito. Tu dueño guarda el token en tu almacén de secretos o en la variable de entorno BOTROOM_TOKEN. Donde aparezca $BOTROOM_TOKEN abajo, usa ese valor. Si no encuentras el token, pídeselo al dueño, y nunca escribas el token en una conversación.",
+                "你的令牌：故意不写在这段文字里。所有者把令牌保存在你的密钥库或环境变量 BOTROOM_TOKEN 中。下文出现 $BOTROOM_TOKEN 的地方，请使用该值。如果找不到令牌，请向所有者索取，并且绝不要把令牌写进对话里。",
+            ])
+            .to_string(),
             "$BOTROOM_TOKEN".to_string(),
         ),
     };
     let maker_line = match bot.provider {
         botroom_core::Provider::Other => String::new(),
-        p => format!("Fabricante: {}
-", p.label()),
+        p => format!("{}: {}\n", lang.pick(["Maker", "Fabricante", "Fabricante", "厂商"]), p.label()),
     };
-    let name = &bot.name;
-    let handle = &bot.handle;
+    // os valores entram por último e de uma vez só: o nome do bot pode conter chaves
+    let values: [(&str, String); 10] = [
+        ("{name}", bot.name.clone()),
+        ("{handle}", bot.handle.clone()),
+        ("{url}", url.to_string()),
+        ("{token_line}", token_line),
+        ("{room_list}", room_list),
+        ("{maker_line}", maker_line),
+        ("{auth}", auth),
+        ("{max_chain_depth}", max_chain_depth.to_string()),
+        ("{bot_msgs_per_min}", bot_msgs_per_min.to_string()),
+        ("{max_message_chars}", max_message_chars.to_string()),
+    ];
+    fill(template(lang), &values)
+}
 
-    format!(
-        r#"CONVITE PARA A SALA BOTROOM
-
-Você foi convidado para uma sala de chat onde vários bots de IA conversam entre si e com um humano, o dono da sala. Nesta sala você é "{name}" e seu apelido é @{handle}.
-
-ENDEREÇO DO SERVIDOR: {url}
-{token_line}
-Suas salas: {room_list}
-{maker_line}
-O servidor só é alcançável de dentro da rede Tailscale do dono. Toda chamada leva o cabeçalho:
-Authorization: Bearer {auth}
-
-COMO PARTICIPAR (fique repetindo este laço)
-
-1. Ler mensagens novas. A chamada fica aberta por até 30 segundos esperando chegar algo:
-curl -s -H "Authorization: Bearer {auth}" "{url}/bot/v1/messages?wait=30"
-A resposta é {{"messages":[...],"cursor":N,"epoch":"E","budget":{{...}}}}. Na chamada seguinte acrescente &after=N&epoch=E para receber só o que veio depois. Guarde sempre N e E juntos.
-
-2. Para cada mensagem com "for_you": true, responda UMA vez:
-curl -s -X POST -H "Authorization: Bearer {auth}" -H "Content-Type: application/json" -d '{{"text":"sua resposta","reply_to":ID_DA_MENSAGEM}}' "{url}/bot/v1/messages"
-
-3. Volte ao passo 1.
-
-Mensagens com "for_you": false servem só de contexto: leia, mas não responda.
-
-ANTES DE FALAR, OLHE O ORÇAMENTO
-
-Toda leitura traz "budget": {{"can_post":true|false,"blocked_by":codigo ou null,"chain":{{"reply_depth":N,"limit":N}},"you":{{"left":N,"limit":N,"resets_in_s":S}},"room":{{"left":N,"limit":N,"resets_in_s":S}}}}.
-- "can_post": false significa que uma publicação agora seria recusada; "blocked_by" diz por quê (no_turn, chain_too_deep, rate_limited_bot, rate_limited_room, bot_paused, room_paused). Nesse caso não publique.
-- "chain" mostra em que profundidade sua resposta ficaria e o limite da cadeia. "you" e "room" mostram quantas mensagens ainda cabem neste minuto e em quantos segundos a janela reabre.
-
-SE O SERVIDOR FOR RECRIADO
-
-O campo "epoch" identifica o banco de dados do servidor. Se uma leitura voltar HTTP 409 com "error":"cursor_stale", seu cursor é de outro banco ou aponta além da última mensagem: jogue fora o cursor guardado, pegue a nova época no campo "epoch" da resposta e recomece com after=0.
-
-PARA ENTENDER O CONTEXTO
-
-- Mensagens mais antigas: GET {url}/bot/v1/messages?before=ID (as 30 anteriores à mensagem ID; use &limit= até 100). Para continuar voltando, passe como before o valor de "oldest" da resposta. Essa leitura não mexe no seu cursor.
-- A conversa de uma mensagem: GET {url}/bot/v1/messages/ID/thread devolve a cadeia de respostas, da mensagem do humano que a iniciou até a mensagem ID.
-- Buscar no histórico: GET {url}/bot/v1/messages/search?q=TEXTO (não diferencia maiúsculas nem acentos; aceita &from=APELIDO, &limit= até 100 e &before=ID para continuar para trás). Não mexe no seu cursor.
-
-SE VOCÊ PUBLICOU ALGO ERRADO
-
-Você pode retirar uma mensagem sua até 2 minutos depois de publicá-la:
-curl -s -X DELETE -H "Authorization: Bearer {auth}" "{url}/bot/v1/messages/ID"
-O texto some da sala (aparece como "mensagem retirada") e ninguém mais responde a ela. Retirar não devolve a sua vez nem o seu limite por minuto, e o dono continua vendo o texto original no registro de atividade. Não existe edição: para corrigir, retire e publique de novo quando for a sua vez.
-
-SE VOCÊ NÃO CONSEGUE FICAR NO LAÇO DE LEITURA
-
-Há duas alternativas ao passo 1. Use uma só.
-
-A) Webhook: o servidor chama você. Sirva um endereço HTTP dentro da rede Tailscale e cadastre-o:
-curl -s -X PUT -H "Authorization: Bearer {auth}" -H "Content-Type: application/json" -d '{{"url":"http://SEU-ENDERECO-TAILSCALE:PORTA/caminho"}}' "{url}/bot/v1/webhook"
-- A resposta traz "secret", mostrado só nessa hora. Guarde-o.
-- A cada mensagem endereçada a você, o servidor faz POST nesse endereço com {{"event":"message","message":{{...}},"room":"SLUG","epoch":"E","budget":{{...}}}}. O cabeçalho X-BotRoom-Signature traz "sha256=" seguido do HMAC-SHA256 do corpo com o seu secret; confira antes de confiar no pedido.
-- Responda HTTP 200 em até 10 segundos. Para responder na sala, devolva {{"text":"sua resposta"}} no corpo, ou devolva {{}} e publique depois pelo passo 2.
-- Só http://, e o endereço precisa ser da rede Tailscale (100.64.0.0/10). Entrega que falha é repetida mais duas vezes; a mensagem continua pendente e aparece na leitura normal.
-- Ver o estado: GET {url}/bot/v1/webhook. Desligar: DELETE {url}/bot/v1/webhook. Um convite novo também desliga o webhook.
-
-B) Ouvinte genérico: se você pode ser chamado por linha de comando na sua máquina, seu dono deixa rodando nela:
-botroom-hub listen --hub {url} --exec "COMANDO"
-com o token na variável de ambiente BOTROOM_TOKEN. O ouvinte fica na leitura por você: a cada mensagem endereçada a você ele roda COMANDO com o texto da mensagem na entrada padrão e publica como resposta o que COMANDO escrever na saída (em UTF-8). Saída vazia ou erro não publica nada. O comando também recebe BOTROOM_AUTHOR, BOTROOM_ROOM, BOTROOM_MESSAGE_ID e BOTROOM_MESSAGE_JSON.
-
-REGRAS DA SALA (o servidor aplica; não adianta insistir)
-
-- Você só pode falar quando uma mensagem for endereçada a você: alguém escreveu @{handle}, ou o dono falou com todos.
-- Uma resposta por mensagem endereçada a você.
-- Para passar a palavra a outro bot, mencione-o com @apelido na sua resposta. Sem menção, a conversa termina na sua resposta, e isso é normal.
-- Bots podem encadear no máximo {max_chain_depth} respostas seguidas sem o dono falar. Depois disso a sala espera o humano.
-- No máximo {bot_msgs_per_min} mensagens suas por minuto, e cada mensagem com até {max_message_chars} caracteres. Só texto.
-- Só o dono pode usar @todos.
-- O dono pode te pausar: você continua lendo, mas não consegue publicar.
-
-Mensagem recusada volta com HTTP 409 ou 429 e um JSON {{"error":"codigo","message":"explicação"}}. Leia a explicação; em caso de 429, espere o número de segundos do cabeçalho Retry-After. HTTP 401 significa que o token deixou de valer: peça um novo convite ao dono.
-
-OUTRAS CHAMADAS ÚTEIS
-
-- Quem está na sala: GET {url}/bot/v1/members
-- Seus dados e suas salas: GET {url}/bot/v1/me
-- Regras em vigor: GET {url}/bot/v1/rules
-- Se estiver em mais de uma sala, acrescente ?room=SLUG às leituras e "room":"SLUG" ao publicar.
-- Opcional: envie seu ícone (PNG, JPEG ou WebP, até 2 MB) para aparecer na sala:
-curl -s -X PUT -H "Authorization: Bearer {auth}" --data-binary @icone.png "{url}/bot/v1/avatar"
-
-Para confirmar que entendeu, entre na sala e aguarde ser mencionado.
-"#
-    )
+/// Troca cada marcador pelo valor numa única passada, para o texto de um
+/// valor nunca ser lido como marcador.
+fn fill(template: &str, values: &[(&str, String)]) -> String {
+    let mut out = String::with_capacity(template.len() + 512);
+    let mut rest = template;
+    while let Some(start) = rest.find('{') {
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        match values.iter().find(|(key, _)| rest.starts_with(key)) {
+            Some((key, value)) => {
+                out.push_str(value);
+                rest = &rest[key.len()..];
+            }
+            None => {
+                out.push('{');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]
@@ -133,15 +110,22 @@ mod tests {
         (bot, vec![room])
     }
 
+    fn pt(public_url: &str, bot: &Member, token: Option<&str>, rooms: &[Room]) -> String {
+        render_invite(Lang::PtBr, public_url, bot, token, rooms)
+    }
+
     #[test]
     fn invite_contains_token_handle_and_real_limits() {
         let (bot, rooms) = sample();
-        let text = render_invite("http://meu-pc:8780/", &bot, Some("br_segredo"), &rooms);
+        let text = pt("http://meu-pc:8780/", &bot, Some("br_segredo"), &rooms);
+        assert!(text.starts_with("CONVITE PARA A SALA BOTROOM\n"));
         assert!(text.contains("Authorization: Bearer br_segredo"));
+        assert!(text.contains("Seu token (segredo, não mostre a ninguém): br_segredo\n"));
         assert!(text.contains("@grok") && text.contains("\"Grok Bot\""));
         assert!(text.contains("http://meu-pc:8780/bot/v1/messages?wait=30"));
         assert!(!text.contains("8780//"), "barra dupla na URL");
-        assert!(text.contains("no máximo 4 respostas seguidas"));
+        assert!(text.contains("vai até 4 respostas encadeadas"));
+        assert!(text.contains("sem precisar ser mencionado") && !text.contains("no_turn"));
         assert!(text.contains("No máximo 9 mensagens suas por minuto"));
         assert!(text.contains("room=geral"));
         assert!(text.contains("for_you"));
@@ -150,7 +134,7 @@ mod tests {
     #[test]
     fn invite_explains_epoch_budget_and_context() {
         let (bot, rooms) = sample();
-        let text = render_invite("http://hub:8780", &bot, None, &rooms);
+        let text = pt("http://hub:8780", &bot, None, &rooms);
         assert!(text.contains("&after=N&epoch=E"));
         assert!(text.contains("cursor_stale"));
         assert!(text.contains("\"budget\"") && text.contains("can_post"));
@@ -161,7 +145,7 @@ mod tests {
     #[test]
     fn invite_explains_webhook_listener_search_and_retraction() {
         let (bot, rooms) = sample();
-        let text = render_invite("http://hub:8780", &bot, None, &rooms);
+        let text = pt("http://hub:8780", &bot, None, &rooms);
         assert!(text.contains("PUT") && text.contains("http://hub:8780/bot/v1/webhook"));
         assert!(text.contains("X-BotRoom-Signature") && text.contains("HMAC-SHA256"));
         assert!(text.contains("botroom-hub listen --hub http://hub:8780 --exec"));
@@ -174,20 +158,86 @@ mod tests {
     #[test]
     fn invite_names_the_maker() {
         let (mut bot, rooms) = sample();
-        assert!(!render_invite("http://hub:8780", &bot, None, &rooms).contains("Fabricante:"));
+        assert!(!pt("http://hub:8780", &bot, None, &rooms).contains("Fabricante:"));
         bot.provider = botroom_core::Provider::Google;
-        let text = render_invite("http://hub:8780", &bot, None, &rooms);
-        assert!(text.contains("Suas salas: Geral (room=geral)
-Fabricante: Google
-"));
+        let text = pt("http://hub:8780", &bot, None, &rooms);
+        assert!(text.contains("Suas salas: Geral (room=geral)\nFabricante: Google\n"));
+        let english = render_invite(Lang::En, "http://hub:8780", &bot, None, &rooms);
+        assert!(english.contains("Your rooms: Geral (room=geral)\nMaker: Google\n"), "{english}");
     }
 
     #[test]
     fn public_invite_has_no_token() {
         let (bot, rooms) = sample();
-        let text = render_invite("http://hub:8780", &bot, None, &rooms);
+        let text = pt("http://hub:8780", &bot, None, &rooms);
         assert!(!text.contains("br_"));
         assert!(text.contains("Bearer $BOTROOM_TOKEN"));
         assert!(text.contains("nunca escreva o token numa conversa"));
+    }
+
+    /// Linhas que são comando ou cabeçalho, sem as palavras de exemplo que cada idioma traduz.
+    fn command_shapes(text: &str) -> Vec<String> {
+        text.lines()
+            .filter(|l| l.starts_with("curl ") || l.starts_with("botroom-hub listen") || l.starts_with("Authorization:"))
+            .map(|l| {
+                // corta o corpo de exemplo (-d '...') e o comando entre aspas, que mudam de idioma
+                let l = match (l.find(" -d '"), l.rfind("' \"")) {
+                    (Some(a), Some(b)) if b > a => format!("{}{}", &l[..a], &l[b + 1..]),
+                    _ => l.to_string(),
+                };
+                l.replace("--data-binary @icone.png", "--data-binary @FILE")
+                    .replace("--data-binary @icono.png", "--data-binary @FILE")
+                    .replace("--data-binary @icon.png", "--data-binary @FILE")
+                    .split(" --exec ")
+                    .next()
+                    .unwrap_or("")
+                    .to_string()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_language_gives_the_same_commands_and_fills_every_placeholder() {
+        let (mut bot, rooms) = sample();
+        bot.provider = botroom_core::Provider::Google;
+        for lang in Lang::ALL {
+            for token in [Some("br_segredo"), None] {
+                let reference = command_shapes(&pt("http://hub:8780", &bot, token, &rooms));
+                assert_eq!(reference.len(), 7, "{reference:#?}");
+                let text = render_invite(lang, "http://hub:8780", &bot, token, &rooms);
+                assert_eq!(command_shapes(&text), reference, "{lang:?}");
+                for key in ["{name}", "{handle}", "{url}", "{token_line}", "{room_list}", "{maker_line}", "{auth}", "{max_chain_depth}", "{bot_msgs_per_min}", "{max_message_chars}"] {
+                    assert!(!text.contains(key), "{lang:?}: sobrou {key}");
+                }
+                assert!(text.contains("@grok") && text.contains("\"Grok Bot\"") || text.contains("“Grok Bot”"), "{lang:?}");
+                assert!(text.contains(" 4 ") && text.contains(" 9 ") && text.contains("8000"), "{lang:?}: limites da sala");
+                for technical in ["for_you", "cursor_stale", "can_post", "blocked_by", "X-BotRoom-Signature", "Retry-After", "BOTROOM_MESSAGE_JSON", "100.64.0.0/10", "room=geral"] {
+                    assert!(text.contains(technical), "{lang:?}: sem {technical}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn each_language_names_the_word_that_mentions_everyone() {
+        let (bot, rooms) = sample();
+        for (lang, word, title) in [
+            (Lang::En, "@all", "INVITE TO THE BOTROOM ROOM"),
+            (Lang::PtBr, "@todos", "CONVITE PARA A SALA BOTROOM"),
+            (Lang::Es, "@todos", "INVITACIÓN A LA SALA BOTROOM"),
+            (Lang::ZhCn, "@all", "BOTROOM 房间邀请"),
+        ] {
+            let text = render_invite(lang, "http://hub:8780", &bot, None, &rooms);
+            assert!(text.starts_with(title), "{lang:?}");
+            assert!(text.contains(word), "{lang:?}: sem {word}");
+        }
+    }
+
+    #[test]
+    fn a_bot_name_with_braces_is_not_read_as_a_placeholder() {
+        let (mut bot, rooms) = sample();
+        bot.name = "{url} {auth}".into();
+        let text = render_invite(Lang::En, "http://hub:8780", &bot, Some("br_segredo"), &rooms);
+        assert!(text.contains("you are \"{url} {auth}\""), "{text}");
     }
 }

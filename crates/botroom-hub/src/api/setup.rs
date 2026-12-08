@@ -2,12 +2,14 @@
 use crate::auth::{clear_session_cookie, set_session_cookie, OwnerSession};
 use crate::error::{ApiError, ApiResult};
 use crate::net::is_loopback;
+use crate::lang::Lang;
 use crate::state::AppState;
+use crate::texts;
 use crate::view::member_json;
 use crate::now_ms;
 use axum::extract::{ConnectInfo, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use botroom_core::store::constant_time_eq;
 use serde::Deserialize;
@@ -21,10 +23,16 @@ pub fn routes() -> Router<AppState> {
         .route("/session/local", post(login_local))
         .route("/session/ticket", post(super::ticket::issue))
         .route("/me", get(me))
+        .route("/lang", put(set_lang))
 }
 
 async fn setup_status(State(st): State<AppState>) -> ApiResult<Json<Value>> {
-    Ok(Json(json!({ "needs_setup": !st.db.is_setup_done()?, "public_url": st.public_url() })))
+    Ok(Json(json!({
+        "needs_setup": !st.db.is_setup_done()?,
+        "public_url": st.public_url(),
+        "lang": st.lang().code(),
+        "langs": Lang::ALL.map(Lang::code),
+    })))
 }
 
 #[derive(Deserialize)]
@@ -52,13 +60,13 @@ async fn setup(
     // quem define a primeira senha precisa estar na própria máquina do hub
     if !is_loopback(addr.ip()) {
         return Err(ApiError::new(403, "setup_local_only")
-            .with_message("A primeira configuração só pode ser feita na própria máquina do BotRoom."));
+            .with_message(texts::setup_local_only(st.lang())));
     }
     if st.db.is_setup_done()? {
         return Err(ApiError::new(409, "already_setup"));
     }
     if body.password.chars().count() < 8 {
-        return Err(ApiError::new(422, "weak_password").with_message("A senha precisa ter pelo menos 8 caracteres."));
+        return Err(ApiError::new(422, "weak_password").with_message(texts::weak_password(st.lang())));
     }
     let now = now_ms();
     let owner = st.db.setup_owner(&body.name, &body.handle, &body.password, now)?;
@@ -66,9 +74,9 @@ async fn setup(
     Ok((headers, Json(member_json(&st, &owner, now))))
 }
 
-pub(crate) fn throttled() -> ApiError {
+pub(crate) fn throttled(st: &AppState) -> ApiError {
     ApiError::new(429, "too_many_attempts")
-        .with_message("Muitas tentativas erradas. Aguarde um minuto e tente de novo.")
+        .with_message(texts::too_many_attempts(st.lang()))
         .with_retry_after(60)
 }
 
@@ -90,7 +98,7 @@ async fn login(
     Json(body): Json<LoginBody>,
 ) -> ApiResult<(HeaderMap, Json<Value>)> {
     if st.hub.login_blocked(addr.ip(), "password", now_ms()) {
-        return Err(throttled());
+        return Err(throttled(&st));
     }
     // a derivação da senha é cara de propósito: fora das threads que atendem a rede
     let db = st.db.clone();
@@ -116,7 +124,7 @@ async fn login_local(
     Json(body): Json<LocalBody>,
 ) -> ApiResult<(HeaderMap, Json<Value>)> {
     if st.hub.login_blocked(addr.ip(), "local_secret", now_ms()) {
-        return Err(throttled());
+        return Err(throttled(&st));
     }
     let ok = is_loopback(addr.ip())
         && st.db.is_setup_done()?
@@ -137,4 +145,39 @@ async fn logout(State(st): State<AppState>, session: OwnerSession) -> ApiResult<
 async fn me(State(st): State<AppState>, _s: OwnerSession) -> ApiResult<Json<Value>> {
     let owner = st.db.owner()?.ok_or_else(ApiError::not_found)?;
     Ok(Json(member_json(&st, &owner, now_ms())))
+}
+
+#[derive(Deserialize)]
+struct LangBody {
+    lang: String,
+}
+
+/// Troca o idioma da instalação. No assistente, antes de existir um dono, só
+/// a própria máquina pode; depois, só o dono.
+async fn set_lang(
+    State(st): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+    Json(body): Json<LangBody>,
+) -> ApiResult<Json<Value>> {
+    let now = now_ms();
+    if st.db.is_setup_done()? {
+        let session = crate::auth::session_from_headers(&headers).ok_or_else(ApiError::unauthorized)?;
+        if !st.db.verify_session(&session, now)? {
+            return Err(ApiError::unauthorized());
+        }
+    } else if !is_loopback(addr.ip()) {
+        return Err(ApiError::new(403, "setup_local_only").with_message(texts::setup_local_only(st.lang())));
+    }
+    let lang = Lang::from_code(&body.lang)
+        .ok_or_else(|| ApiError::new(422, "unknown_language").with_message(texts::unknown_language(st.lang())))?;
+    if lang != st.lang() {
+        st.set_lang(lang).map_err(|e| {
+            tracing::error!(erro = %e, "falha ao gravar o idioma");
+            ApiError::new(500, "internal")
+        })?;
+        st.db.log_event("language_changed", None, None, json!({ "lang": lang.code() }), now)?;
+        st.hub.publish(crate::state::RoomEvent::RoomUpdated { room_id: st.db.ensure_default_room(now)?.id });
+    }
+    Ok(Json(json!({ "lang": lang.code() })))
 }

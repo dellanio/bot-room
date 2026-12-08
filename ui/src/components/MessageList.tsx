@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { clock, fullTime } from "../format";
 import { splitMentions } from "../mentions";
 import { t } from "../strings";
-import { providerOf } from "../providers";
+import { providerOf, shownProvider } from "../providers";
 import type { Message, Notice, Provider } from "../types";
 import { Avatar, Icon } from "./ui";
 
@@ -12,6 +12,8 @@ interface Props {
   /** Apelidos conhecidos na sala, para realçar menções. */
   handles: string[];
   selfId: number;
+  /** Foto atual do dono: vale também para as mensagens dele que já estavam na tela. */
+  selfAvatarUrl?: string | null;
   /** Nomes por id, para dizer a quem a mensagem foi endereçada. */
   names?: Record<number, string>;
   hasOlder?: boolean;
@@ -53,7 +55,7 @@ function Body({ text, handles }: { text: string; handles: string[] }) {
   );
 }
 
-export function MessageList({ messages, notices, handles, selfId, names = {}, hasOlder, onLoadOlder, highlight = null }: Props) {
+export function MessageList({ messages, notices, handles, selfId, selfAvatarUrl, names = {}, hasOlder, onLoadOlder, highlight = null }: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const [showJump, setShowJump] = useState(false);
@@ -125,7 +127,7 @@ export function MessageList({ messages, notices, handles, selfId, names = {}, ha
             const prev = messages[idx - 1];
             const grouped = prev && prev.author.id === m.author.id && m.created_at - prev.created_at < 120_000;
             const to = audienceLabel(m, names);
-            const maker = m.author.kind === "bot" ? providerOf(m.author.provider) : null;
+            const maker = m.author.kind === "bot" ? providerOf(shownProvider(m.author)) : null;
             const dim = highlight !== null && m.author.kind === "bot" && maker?.id !== highlight;
             return (
               <li key={m.id} className="msg-item">
@@ -133,7 +135,7 @@ export function MessageList({ messages, notices, handles, selfId, names = {}, ha
                   {grouped ? (
                     <span className="msg-gutter" />
                   ) : (
-                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.avatar_url} provider={m.author.provider} />
+                    <Avatar name={m.author.name} handle={m.author.handle} url={m.author.id === selfId && selfAvatarUrl !== undefined ? selfAvatarUrl : m.author.avatar_url} provider={m.author.provider} guess={m.author.kind === "bot"} />
                   )}
                   <div className="msg-main">
                     {grouped ? null : (

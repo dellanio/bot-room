@@ -44,7 +44,7 @@ pub async fn source_filter(
     } else {
         tracing::warn!(origem = %addr.ip(), "conexão recusada: origem fora da tailnet");
         ApiError::new(403, "forbidden_source")
-            .with_message("O BotRoom só aceita conexões desta máquina ou da rede Tailscale.")
+            .with_message(crate::texts::forbidden_source(state.lang()))
             .into_response()
     }
 }
@@ -92,7 +92,7 @@ pub fn bind_hub(port: u16) -> std::io::Result<std::net::TcpListener> {
 /// página de outra origem. O cookie `SameSite=Strict` não basta: outra porta
 /// da mesma máquina conta como o mesmo "site", e um bot local pode servir uma
 /// página ali.
-pub async fn same_origin(req: Request, next: Next) -> Response {
+pub async fn same_origin(State(state): State<AppState>, req: Request, next: Next) -> Response {
     use axum::http::header::{HOST, ORIGIN};
     use axum::http::Method;
     let path = req.uri().path();
@@ -105,7 +105,7 @@ pub async fn same_origin(req: Request, next: Next) -> Response {
             let host = req.headers().get(HOST).and_then(|h| h.to_str().ok());
             if origin_host.is_none() || origin_host != host {
                 return ApiError::new(403, "bad_origin")
-                    .with_message("Este pedido veio de outra página. Abra o painel pelo endereço do BotRoom.")
+                    .with_message(crate::texts::bad_origin(state.lang()))
                     .into_response();
             }
         }

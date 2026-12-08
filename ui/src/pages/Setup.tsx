@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { InvitePanel } from "../components/InvitePanel";
+import { LanguageField } from "../components/LanguageField";
 import { Check, Icon, StatusDot } from "../components/ui";
 import { isValidHandle, suggestHandle } from "../mentions";
-import { t } from "../strings";
+import { t, useLang } from "../strings";
 import type { Diag, InviteResult, Member } from "../types";
 
 type Health = "pending" | "ok" | "fail";
@@ -84,7 +85,7 @@ function useHandleField(name: string) {
 function Steps({ current }: { current: 0 | 1 | 2 }) {
   const labels = [t.setup.steps.network, t.setup.steps.server, t.setup.steps.bot];
   return (
-    <ol className="steps" aria-label="Etapas">
+    <ol className="steps" aria-label={t.setup.stepsLabel}>
       {labels.map((label, i) => (
         <li key={label} className={i === current ? "is-current" : i < current ? "is-done" : undefined} aria-current={i === current ? "step" : undefined}>
           <span className="steps-num">{i < current ? <Icon name="check" size={14} /> : i + 1}</span>
@@ -111,6 +112,7 @@ function NetworkStep({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="stack">
+      <LanguageField />
       <h2>{t.setup.network.title}</h2>
       <p className="muted">{t.setup.network.intro}</p>
       {failed ? (
@@ -341,6 +343,7 @@ function BotStep({ onDone }: { onDone: () => void }) {
 /** Assistente de primeira execução: Rede, Servidor, Primeiro bot. */
 export function Setup({ publicUrl, startAt, onDone }: { publicUrl: string; startAt: 0 | 1 | 2; onDone: () => void }) {
   const [step, setStep] = useState<0 | 1 | 2>(startAt);
+  useLang();
   return (
     <main className="gate">
       <div className="gate-card gate-wide">

@@ -10,7 +10,7 @@ import { TopBar } from "./TopBar";
 
 const grok = bot(5, "Grok Bot", "grok", { provider: "xai" });
 const claude = bot(6, "Claude", "claude", { provider: "anthropic", status: "away" });
-const outro = bot(7, "Hermes", "hermes");
+const outro = bot(7, "Atlas", "atlas"); // nome fora do catálogo: fica em Genérico
 const codigo = { ...room, id: 2, slug: "codigo", name: "Código" };
 
 function server() {
@@ -31,6 +31,18 @@ afterEach(() => {
 });
 
 describe("casca", () => {
+  it("bot sem tipo gravado entra no trilho pelo tipo descoberto no nome, não em Genérico", () => {
+    const semTipo = { ...grok, id: 77, name: "Grok Bot", handle: "gb", provider: "other" as const };
+    render(
+      <Providers>
+        <Rail bots={[semTipo]} selected={null} onSelect={() => undefined} onInvite={() => undefined} />
+      </Providers>,
+    );
+    const labels = within(screen.getByRole("navigation", { name: t.shell.makers })).getAllByRole("button").map((b) => b.getAttribute("aria-label"));
+    expect(labels).toContain(t.shell.makerTip("Grok", semTipo.status === "online" ? 1 : 0));
+    expect(labels.some((l) => l?.startsWith("Genérico"))).toBe(false);
+  });
+
   it("trilho mostra só fabricantes com bot, na ordem, e marca o escolhido", async () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();

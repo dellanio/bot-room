@@ -3,6 +3,8 @@ use crate::auth::OwnerSession;
 use crate::avatar::{store_avatar, AvatarError};
 use crate::error::{ApiError, ApiResult};
 use crate::invite::render_invite;
+use crate::lang::Lang;
+use crate::texts;
 use crate::state::{AppState, RoomEvent};
 use crate::view::member_json;
 use crate::now_ms;
@@ -48,19 +50,19 @@ fn invite_response(st: &AppState, nb: &NewBot, now: i64) -> ApiResult<Json<Value
     Ok(Json(json!({
         "bot": bot_json(st, &nb.member, now)?,
         "token": nb.token,
-        "invite": render_invite(&st.public_url(), &nb.member, Some(&nb.token), &rooms),
-        "invite_no_token": render_invite(&st.public_url(), &nb.member, None, &rooms),
+        "invite": render_invite(st.lang(), &st.public_url(), &nb.member, Some(&nb.token), &rooms),
+        "invite_no_token": render_invite(st.lang(), &st.public_url(), &nb.member, None, &rooms),
         "invite_url": format!("{}/invite/{}", st.public_url().trim_end_matches('/'), nb.invite_code),
     })))
 }
 
-pub fn avatar_error(e: AvatarError) -> ApiError {
+pub fn avatar_error(lang: Lang, e: AvatarError) -> ApiError {
     match e {
         AvatarError::TooLarge => {
-            ApiError::new(413, "image_too_large").with_message("A imagem precisa ter no máximo 2 MB.")
+            ApiError::new(413, "image_too_large").with_message(texts::image_too_large(lang))
         }
         AvatarError::Unsupported => ApiError::new(415, "unsupported_image")
-            .with_message("Envie uma imagem PNG, JPEG ou WebP. SVG não é aceito."),
+            .with_message(texts::unsupported_image(lang)),
         AvatarError::Io(m) => {
             tracing::error!(erro = %m, "falha ao gravar ícone");
             ApiError::new(500, "internal")
@@ -78,13 +80,13 @@ async fn list(State(st): State<AppState>, _s: OwnerSession) -> ApiResult<Json<Ve
 }
 
 /// Lê o fabricante enviado pelo painel. Ausente é aceito; valor fora da lista é recusado.
-fn parse_provider(raw: Option<&str>) -> ApiResult<Option<Provider>> {
+fn parse_provider(lang: Lang, raw: Option<&str>) -> ApiResult<Option<Provider>> {
     match raw {
         None => Ok(None),
         Some(s) => Provider::parse(s).map(Some).ok_or_else(|| {
             let known: Vec<&str> = Provider::ALL.iter().map(|p| p.as_str()).collect();
             ApiError::new(422, "invalid_provider")
-                .with_message(format!("Fabricante desconhecido. Use um destes: {}.", known.join(", ")))
+                .with_message(texts::unknown_provider(lang, &known.join(", ")))
         }),
     }
 }
@@ -101,11 +103,9 @@ struct CreateBody {
 
 async fn create(State(st): State<AppState>, _s: OwnerSession, Json(body): Json<CreateBody>) -> ApiResult<Json<Value>> {
     if !is_valid_handle(&body.handle) {
-        return Err(ApiError::new(422, "invalid_handle").with_message(
-            "O apelido precisa ter de 2 a 32 caracteres: letras minúsculas, números, _ ou -. \"todos\" e \"all\" são reservados.",
-        ));
+        return Err(ApiError::new(422, "invalid_handle").with_message(texts::invalid_handle(st.lang())));
     }
-    let provider = parse_provider(body.provider.as_deref())?.unwrap_or_default();
+    let provider = parse_provider(st.lang(), body.provider.as_deref())?.unwrap_or_default();
     let now = now_ms();
     let room_ids = match body.room_ids {
         Some(ids) => ids,
@@ -117,7 +117,7 @@ async fn create(State(st): State<AppState>, _s: OwnerSession, Json(body): Json<C
     let nb = match st.db.create_bot(&body.name, &body.handle, &body.description, provider, now) {
         Ok(nb) => nb,
         Err(CoreError::Conflict) => {
-            return Err(ApiError::new(409, "handle_taken").with_message("Já existe alguém com esse apelido."))
+            return Err(ApiError::new(409, "handle_taken").with_message(texts::handle_taken(st.lang())))
         }
         Err(e) => return Err(e.into()),
     };
@@ -146,7 +146,7 @@ async fn update(
     Json(body): Json<UpdateBody>,
 ) -> ApiResult<Json<Value>> {
     let before = bot_or_404(&st, id)?;
-    let provider = parse_provider(body.provider.as_deref())?;
+    let provider = parse_provider(st.lang(), body.provider.as_deref())?;
     let m = st.db.update_member(id, body.name.as_deref(), body.description.as_deref(), body.paused, provider)?;
     let now = now_ms();
     if m.paused != before.paused {
@@ -214,7 +214,7 @@ pub async fn apply_avatar(st: &AppState, member_id: Id, bytes: Bytes) -> ApiResu
     let file = tokio::task::spawn_blocking(move || store_avatar(&dir, &bytes))
         .await
         .map_err(|_| ApiError::new(500, "internal"))?
-        .map_err(avatar_error)?;
+        .map_err(|e| avatar_error(st.lang(), e))?;
     st.db.set_member_avatar(member_id, Some(&file))?;
     remove_unused_avatar(st, before.as_deref());
     st.hub.publish(RoomEvent::MemberStatus { member_id });

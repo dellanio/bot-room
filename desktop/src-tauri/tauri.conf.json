@@ -32,9 +32,12 @@
       "nsis": {
         "installMode": "perMachine",
         "languages": [
-          "PortugueseBR"
+          "English",
+          "PortugueseBR",
+          "Spanish",
+          "SimpChinese"
         ],
-        "displayLanguageSelector": false,
+        "displayLanguageSelector": true,
         "installerHooks": "../../platforms/windows/hooks.nsh"
       }
     },

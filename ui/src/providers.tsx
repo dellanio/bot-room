@@ -13,7 +13,7 @@ export interface ProviderInfo {
   accent: string;
   /** Aba do seletor em que aparece. */
   group: "main" | "other";
-  /** Tem logotipo recortado em /bots/<id>.png; sem ele, vale o desenho. */
+  /** Tem imagem recortada em /bots/<id>.webp; sem ela, vale o desenho. */
   logo: boolean;
 }
 
@@ -25,6 +25,59 @@ const OTHER = PROVIDERS[PROVIDERS.length - 1];
 /** Dados do fabricante; valor ausente ou desconhecido vale como "Outros". */
 export function providerOf(id: string | undefined | null): ProviderInfo {
   return PROVIDERS.find((p) => p.id === id) ?? OTHER;
+}
+
+/** Outros nomes pelos quais um tipo é conhecido, além dos que já estão no catálogo. */
+const ALIASES: Partial<Record<Provider, string[]>> = {
+  xai: ["grok", "xai"],
+  anthropic: ["claude code", "claude", "anthropic"],
+  openai: ["codex", "chatgpt", "gpt", "openai"],
+  google: ["gemini", "google", "bard"],
+  meta: ["llama", "meta ai"],
+  microsoft: ["copilot", "microsoft"],
+  mistral: ["mistral", "le chat", "lechat"],
+  alibaba: ["qwen", "tongyi", "alibaba"],
+  moonshot: ["kimi", "moonshot"],
+  hermes: ["hermes agent", "hermes"],
+  cohere: ["cohere"],
+};
+
+/** Minúsculas, sem acento, só letras e números separados por um espaço. */
+const words = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Nomes que identificam cada tipo, dos mais longos para os mais curtos: "Claude Duet" vence "Claude". */
+const KEYWORDS: { key: string; id: Provider }[] = PROVIDERS.filter((p) => p.id !== "other")
+  .flatMap((p) => [p.id, p.name, p.defaultBot, ...(ALIASES[p.id] ?? [])].map((k) => ({ key: words(k), id: p.id })))
+  .filter((k) => k.key.length >= 2)
+  .sort((a, b) => b.key.length - a.key.length);
+
+/**
+ * Descobre o tipo do bot pelo nome ou pelo apelido. Só conta palavra inteira
+ * ("Fo" não casa com "Fofoqueiro"); sem achar nada, devolve null e quem chama pergunta.
+ */
+export function guessProvider(name: string, handle = ""): Provider | null {
+  for (const text of [words(name), words(handle)]) {
+    if (!text) continue;
+    const padded = ` ${text} `;
+    const hit = KEYWORDS.find((k) => padded.includes(` ${k.key} `));
+    if (hit) return hit.id;
+  }
+  return null;
+}
+
+/**
+ * Tipo com que um bot aparece: o gravado no cadastro ou, sem ele, o descoberto
+ * pelo nome. O trilho, o destaque e o avatar usam o mesmo, para não divergirem.
+ */
+export function shownProvider(m: { kind?: string; provider?: Provider; name: string; handle: string }): Provider {
+  const recorded = m.provider ?? "other";
+  return recorded === "other" && m.kind !== "human" ? (guessProvider(m.name, m.handle) ?? recorded) : recorded;
 }
 
 function Svg({ size, box = 24, children }: { size: number; box?: number; children: ReactNode }) {
@@ -42,7 +95,7 @@ function Svg({ size, box = 24, children }: { size: number; box?: number; childre
 export function ProviderIcon({ provider, size = 24 }: { provider: Provider; size?: number }) {
   const grad = useId();
   if (providerOf(provider).logo) {
-    return <img className="icon maker-logo" src={`/bots/${provider}.png`} width={size} height={size} alt="" aria-hidden="true" />;
+    return <img className="icon maker-logo" src={`/bots/${provider}.webp`} width={size} height={size} alt="" aria-hidden="true" />;
   }
   switch (provider) {
     case "xai":

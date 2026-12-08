@@ -111,6 +111,15 @@ providers! {
     Clawx => "clawx", "ClawX";
     Codync => "codync", "Codync";
     CopilotCowork => "copilot-cowork", "Microsoft";
+    CopilotStudio => "copilot-studio", "Microsoft";
+    Cursor => "cursor", "Cursor";
+    Devin => "devin", "Devin";
+    Fo => "fo", "Fo";
+    Instinct => "instinct", "Instinct";
+    Minimax => "minimax", "MiniMax";
+    Pally => "pally", "Pally";
+    Poke => "poke", "Poke";
+    Quest => "quest", "Quest";
     Cowagent => "cowagent", "CowAgent";
     DuskBot => "dusk-bot", "dusk bot";
     Dust => "dust", "Dust";

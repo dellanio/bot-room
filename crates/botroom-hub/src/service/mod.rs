@@ -33,6 +33,10 @@ pub enum ServiceCommand {
         /// Usuário que poderá abrir o painel desktop sem senha (padrão: quem está instalando).
         #[arg(long)]
         grant_user: Option<String>,
+        /// Idioma escolhido no instalador, como o número que o Windows dá a ele (1033, 1046, 3082, 2052).
+        /// Só vale para instalação que ainda não escolheu idioma.
+        #[arg(long)]
+        installer_lang: Option<u32>,
     },
     /// Para e remove o serviço e a regra de firewall. Exige administrador.
     Uninstall {

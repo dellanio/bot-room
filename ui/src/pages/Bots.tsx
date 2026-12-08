@@ -196,7 +196,7 @@ export function Bots() {
           <ul className="bot-list" aria-label={t.bots.count(bots.length)}>
             {bots.map((b) => (
               <li key={b.id} className="bot">
-                <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} size={44} />
+                <Avatar name={b.name} handle={b.handle} url={b.avatar_url} provider={b.provider} guess size={44} />
                 <div className="bot-main">
                   <div className="bot-title">
                     <strong>{b.name}</strong>
@@ -207,7 +207,7 @@ export function Bots() {
                     <span title={b.last_seen_at ? fullTime(b.last_seen_at) : undefined}>
                       {t.bots.lastSeen}: {b.last_seen_at ? ago(b.last_seen_at) : t.bots.never}
                     </span>
-                    {b.entry_mode ? <span>{t.bots.mode[b.entry_mode] ?? b.entry_mode}</span> : null}
+                    {b.entry_mode ? <span>{(t.bots.mode as Record<string, string>)[b.entry_mode] ?? b.entry_mode}</span> : null}
                     <span>
                       {t.bots.rooms}: {roomNames(b.rooms)}
                     </span>

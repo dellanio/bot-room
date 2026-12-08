@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { hueOf, initials } from "../format";
 import { t } from "../strings";
-import { ProviderIcon, providerOf } from "../providers";
+import { ProviderIcon, guessProvider, providerOf } from "../providers";
 import type { MemberStatus, Provider } from "../types";
 
 const PATHS: Record<string, ReactNode> = {
@@ -78,8 +78,8 @@ const PATHS: Record<string, ReactNode> = {
   ),
   gear: (
     <>
+      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
       <circle cx="12" cy="12" r="3" />
-      <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
     </>
   ),
   menu: (
@@ -168,20 +168,24 @@ export function Avatar({
   handle,
   url,
   size = 36,
-  provider,
+  provider: recorded,
+  guess = false,
 }: {
   name: string;
   handle: string;
   url: string | null;
   size?: number;
   provider?: Provider;
+  /** Bot sem tipo gravado: tenta descobrir pelo nome. Nunca para gente. */
+  guess?: boolean;
 }) {
+  const provider = guess && (!recorded || recorded === "other") ? (guessProvider(name, handle) ?? recorded) : recorded;
   const style = { width: size, height: size, fontSize: Math.round(size * 0.38) };
   if (url) {
     return <img data-avatar className="avatar" src={url} alt="" style={style} width={size} height={size} />;
   }
   if (provider && providerOf(provider).logo) {
-    return <img data-maker-logo className="avatar avatar-logo" data-provider={provider} src={`/bots/${provider}.png`} alt="" style={style} width={size} height={size} />;
+    return <img data-maker-logo className="avatar avatar-logo" data-provider={provider} src={`/bots/${provider}.webp`} alt="" style={style} width={size} height={size} />;
   }
   if (provider && provider !== "other") {
     return (

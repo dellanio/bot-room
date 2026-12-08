@@ -37,7 +37,7 @@
 .invite { display: grid; gap: 0.625rem; justify-items: stretch; }
 .invite-text {
   font-family: var(--mono); font-size: 0.8125rem; line-height: 1.5;
-  background: rgba(0, 0, 0, 0.35); border-color: var(--glass-border); white-space: pre-wrap;
+  background: var(--well); border-color: var(--glass-border); white-space: pre-wrap;
 }
 @media (pointer: coarse) { .invite-text { font-size: 1rem; } }
 .invite-modes { display: grid; gap: 0.5rem; }
@@ -46,7 +46,7 @@
   background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: var(--radius);
   cursor: pointer; touch-action: manipulation;
 }
-.invite-mode.is-current { border-color: rgba(125, 211, 252, 0.5); background: var(--accent-soft); }
+.invite-mode.is-current { border-color: rgb(var(--accent-rgb) / 0.5); background: var(--accent-soft); }
 .invite-mode input { flex: none; margin-top: 0.15rem; }
 .invite-mode > span { display: grid; gap: 0.1rem; min-width: 0; }
 .invite-mode small { color: var(--text-2); }

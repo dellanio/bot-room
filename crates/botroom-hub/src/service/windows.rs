@@ -42,8 +42,12 @@ fn manager(access: ServiceManagerAccess) -> anyhow::Result<ServiceManager> {
 
 pub fn dispatch(cmd: ServiceCommand) -> anyhow::Result<i32> {
     match cmd {
-        ServiceCommand::Install { data_dir, port, grant_user } => {
+        ServiceCommand::Install { data_dir, port, grant_user, installer_lang } => {
             let data_dir = data_dir.unwrap_or_else(default_data_dir);
+            if let Some(lcid) = installer_lang {
+                // antes de o serviço subir: é ele que cria o banco, e a escolha precisa estar lá
+                crate::lang::settle(&data_dir, crate::lang::Lang::from_lcid(lcid));
+            }
             let port = port.or_else(|| HubFile::load(&data_dir).map(|h| h.port)).unwrap_or(DEFAULT_PORT);
             let plan = InstallPlan {
                 exe: std::env::current_exe()?,

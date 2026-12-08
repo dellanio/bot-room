@@ -1,3 +1,5 @@
+import { t } from "./strings";
+
 /** Iniciais para o ícone padrão: "Grok Bot" → "GB", "muse" → "MU". */
 export function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -13,26 +15,38 @@ export function hueOf(handle: string): number {
   return h;
 }
 
-const timeFmt = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
-const dateFmt = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const fullFmt = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "medium" });
+function formats(locale: string) {
+  return {
+    time: new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }),
+    date: new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }),
+    full: new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "medium" }),
+  };
+}
+
+const cache = new Map<string, ReturnType<typeof formats>>();
+
+/** Os formatos de data do idioma em uso, montados uma vez por idioma. */
+function fmt() {
+  let f = cache.get(t.locale);
+  if (!f) cache.set(t.locale, (f = formats(t.locale)));
+  return f;
+}
 
 /** Hora, ou data e hora quando não é de hoje. */
 export function clock(ms: number, now = Date.now()): string {
   const sameDay = new Date(ms).toDateString() === new Date(now).toDateString();
-  return (sameDay ? timeFmt : dateFmt).format(ms);
+  return (sameDay ? fmt().time : fmt().date).format(ms);
 }
 
 export function fullTime(ms: number): string {
-  return fullFmt.format(ms);
+  return fmt().full.format(ms);
 }
 
-/** "agora", "há 5 min", "há 3 h", "há 2 dias". */
+/** "agora", "há 5 min", "há 3 h", "há 2 dias", no idioma em uso. */
 export function ago(ms: number, now = Date.now()): string {
   const s = Math.max(0, Math.round((now - ms) / 1000));
-  if (s < 45) return "agora";
-  if (s < 3600) return `há ${Math.round(s / 60)} min`;
-  if (s < 86400) return `há ${Math.round(s / 3600)} h`;
-  const d = Math.round(s / 86400);
-  return `há ${d} ${d === 1 ? "dia" : "dias"}`;
+  if (s < 45) return t.time.now;
+  if (s < 3600) return t.time.minutes(Math.round(s / 60));
+  if (s < 86400) return t.time.hours(Math.round(s / 3600));
+  return t.time.days(Math.round(s / 86400));
 }

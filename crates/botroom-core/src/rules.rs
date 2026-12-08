@@ -20,7 +20,9 @@ pub struct PostInput<'a> {
     /// Membros da sala mencionados no texto, já resolvidos.
     pub mentioned: &'a [Id],
     pub reply_to: Option<Id>,
-    /// Vezes pendentes do autor, da mais antiga para a mais nova.
+    /// Profundidade da mensagem citada em `reply_to`, quando ela existe nesta sala.
+    pub reply_depth: Option<u32>,
+    /// Mensagens endereçadas ao autor que ele ainda não respondeu, da mais antiga para a mais nova.
     pub pending: &'a [PendingTurn],
     pub author_msgs_last_min: u32,
     pub room_bot_msgs_last_min: u32,
@@ -39,7 +41,6 @@ pub enum Rejection {
     TooLong { limit: usize },
     BotPaused,
     RoomPaused,
-    NoTurn,
     ChainTooDeep { limit: u32 },
     RateLimitedBot { limit: u32 },
     RateLimitedRoom { limit: u32 },
@@ -54,7 +55,6 @@ impl Rejection {
             Rejection::TooLong { .. } => "too_long",
             Rejection::BotPaused => "bot_paused",
             Rejection::RoomPaused => "room_paused",
-            Rejection::NoTurn => "no_turn",
             Rejection::ChainTooDeep { .. } => "chain_too_deep",
             Rejection::RateLimitedBot { .. } => "rate_limited_bot",
             Rejection::RateLimitedRoom { .. } => "rate_limited_room",
@@ -94,13 +94,19 @@ pub fn evaluate(input: &PostInput) -> Result<Accepted, Rejection> {
         return Err(Rejection::RoomPaused);
     }
 
-    let turn = match input.reply_to {
-        Some(id) => input.pending.iter().find(|t| t.message_id == id),
-        None => input.pending.first(),
-    }
-    .ok_or(Rejection::NoTurn)?;
-
-    let depth = turn.depth + 1;
+    // Bot fala quando quer. O que a mensagem responde só decide em que ponto
+    // da cadeia ela fica: a mensagem citada em `reply_to`; sem ela, a mais
+    // antiga endereçada ao bot e ainda sem resposta; sem nenhuma, é mensagem
+    // nova, no começo de uma cadeia.
+    let cited = input.reply_to.and_then(|id| {
+        let depth = input.pending.iter().find(|t| t.message_id == id).map(|t| t.depth).or(input.reply_depth)?;
+        Some((id, depth))
+    });
+    let answered = cited.or_else(|| input.pending.first().map(|t| (t.message_id, t.depth)));
+    let (reply_to, depth) = match answered {
+        Some((id, depth)) => (Some(id), depth + 1),
+        None => (None, 0),
+    };
     if depth > s.max_chain_depth {
         return Err(Rejection::ChainTooDeep { limit: s.max_chain_depth });
     }
@@ -122,7 +128,7 @@ pub fn evaluate(input: &PostInput) -> Result<Accepted, Rejection> {
     } else {
         Audience::Members(others)
     };
-    Ok(Accepted { audience, reply_to: Some(turn.message_id), depth })
+    Ok(Accepted { audience, reply_to, depth })
 }
 
 #[cfg(test)]
@@ -157,6 +163,7 @@ mod tests {
         mention_all: bool,
         mentioned: Vec<Id>,
         reply_to: Option<Id>,
+        reply_depth: Option<u32>,
         pending: Vec<PendingTurn>,
         author_msgs: u32,
         room_msgs: u32,
@@ -181,6 +188,7 @@ mod tests {
                 mention_all: false,
                 mentioned: vec![],
                 reply_to: None,
+                reply_depth: None,
                 pending: vec![],
                 author_msgs: 0,
                 room_msgs: 0,
@@ -195,6 +203,7 @@ mod tests {
                 mention_all: self.mention_all,
                 mentioned: &self.mentioned,
                 reply_to: self.reply_to,
+                reply_depth: self.reply_depth,
                 pending: &self.pending,
                 author_msgs_last_min: self.author_msgs,
                 room_bot_msgs_last_min: self.room_msgs,
@@ -223,10 +232,47 @@ mod tests {
     }
 
     #[test]
-    fn bot_without_turn_is_rejected() {
+    fn bot_nobody_addressed_starts_a_new_message() {
         let mut c = Case::bot();
         c.pending.clear();
-        assert_eq!(c.run(), Err(Rejection::NoTurn));
+        let a = c.run().unwrap();
+        assert_eq!((a.depth, a.reply_to, a.audience), (0, None, Audience::Nobody));
+    }
+
+    #[test]
+    fn bot_new_message_can_address_another_bot() {
+        let mut c = Case::bot();
+        c.pending.clear();
+        c.mentioned = vec![3];
+        let a = c.run().unwrap();
+        assert_eq!((a.depth, a.audience), (0, Audience::Members(vec![3])));
+    }
+
+    #[test]
+    fn bot_new_message_still_obeys_pauses_and_rate_limits() {
+        let fresh = || {
+            let mut c = Case::bot();
+            c.pending.clear();
+            c
+        };
+        let mut c = fresh();
+        c.author.paused = true;
+        assert_eq!(c.run(), Err(Rejection::BotPaused));
+        let mut c = fresh();
+        c.room_paused = true;
+        assert_eq!(c.run(), Err(Rejection::RoomPaused));
+        let mut c = fresh();
+        c.author_msgs = 6;
+        assert_eq!(c.run(), Err(Rejection::RateLimitedBot { limit: 6 }));
+        let mut c = fresh();
+        c.room_msgs = 30;
+        assert_eq!(c.run(), Err(Rejection::RateLimitedRoom { limit: 30 }));
+        let mut c = fresh();
+        c.mention_all = true;
+        assert_eq!(c.run(), Err(Rejection::MentionAllNotAllowed));
+        let mut c = fresh();
+        c.text = "x".repeat(8001);
+        assert_eq!(c.run(), Err(Rejection::TooLong { limit: 8000 }));
     }
 
     #[test]
@@ -245,10 +291,24 @@ mod tests {
     }
 
     #[test]
-    fn bot_reply_to_not_pending_is_rejected() {
+    fn bot_reply_to_any_message_of_the_room_continues_its_chain() {
         let mut c = Case::bot();
         c.reply_to = Some(99);
-        assert_eq!(c.run(), Err(Rejection::NoTurn));
+        c.reply_depth = Some(3);
+        let a = c.run().unwrap();
+        assert_eq!((a.depth, a.reply_to), (4, Some(99)));
+
+        c.reply_depth = Some(6);
+        assert_eq!(c.run(), Err(Rejection::ChainTooDeep { limit: 6 }));
+    }
+
+    #[test]
+    fn bot_reply_to_unknown_message_becomes_a_new_message() {
+        let mut c = Case::bot();
+        c.pending.clear();
+        c.reply_to = Some(99);
+        let a = c.run().unwrap();
+        assert_eq!((a.depth, a.reply_to), (0, None));
     }
 
     #[test]
@@ -350,7 +410,6 @@ mod tests {
 
     #[test]
     fn rejection_codes_are_stable() {
-        assert_eq!(Rejection::NoTurn.code(), "no_turn");
         assert_eq!(Rejection::ChainTooDeep { limit: 6 }.code(), "chain_too_deep");
         assert_eq!(Rejection::RateLimitedBot { limit: 6 }.code(), "rate_limited_bot");
         assert_eq!(Rejection::RateLimitedRoom { limit: 30 }.code(), "rate_limited_room");

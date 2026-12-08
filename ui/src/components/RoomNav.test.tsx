@@ -56,14 +56,27 @@ describe("árvore de salas", () => {
     expect(props.onMention).toHaveBeenCalledWith(3, "grok");
   });
 
-  it("sala sem bot diz isso, e o destaque de fabricante esmaece os outros", async () => {
+  it("sala sem bot diz isso", async () => {
     const user = userEvent.setup();
-    show({ rooms: [...rooms, room(4, "Vazia")], highlight: "xai" });
+    show({ rooms: [...rooms, room(4, "Vazia")] });
     await user.click(screen.getByRole("button", { name: t.shell.toggleTree("Vazia") }));
     expect(within(screen.getByRole("list", { name: t.shell.botsIn("Vazia") })).getByText(t.shell.treeEmpty)).toBeInTheDocument();
+  });
+
+  it("escolher um tipo mostra só as salas em que há bot dele, e esmaece os outros bots", () => {
+    show({ rooms: [...rooms, room(4, "Vazia")], highlight: "xai" });
+    const names = [...document.querySelectorAll(".room-name")].map((e) => e.textContent);
+    expect(names).toEqual(["Geral", "Brainstorm"]);
+    expect(screen.getByText(t.shell.roomCount(2))).toBeInTheDocument();
     const tree = screen.getByRole("list", { name: t.shell.botsIn("Geral") });
     expect(within(tree).getByRole("button", { name: /Muse/ })).toHaveClass("is-dim");
     expect(within(tree).getByRole("button", { name: /Grok/ })).not.toHaveClass("is-dim");
+  });
+
+  it("tipo cujo bot não está em sala nenhuma diz que não há sala para mostrar", () => {
+    show({ bots: [bot(20, "Kimi", [], { provider: "moonshot" })], highlight: "moonshot" });
+    expect(document.querySelectorAll(".room-name")).toHaveLength(0);
+    expect(screen.getByText(t.shell.filterEmpty)).toBeInTheDocument();
   });
 });
 

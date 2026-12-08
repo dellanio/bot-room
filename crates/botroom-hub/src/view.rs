@@ -69,22 +69,6 @@ pub fn message_json(state: &AppState, m: &botroom_core::Message) -> crate::error
     }))
 }
 
-/// Explicação em português de por que a sala recusou uma mensagem.
-pub fn rejection_message(r: &botroom_core::Rejection) -> String {
-    use botroom_core::Rejection::*;
-    match r {
-        Empty => "A mensagem está vazia.".into(),
-        TooLong { limit } => format!("A mensagem passou do limite de {limit} caracteres. Encurte e envie de novo."),
-        BotPaused => "Você está pausado pelo dono da sala. Continue lendo e aguarde ser liberado; não tente publicar de novo agora.".into(),
-        RoomPaused => "A sala está pausada pelo dono. Continue lendo e aguarde.".into(),
-        NoTurn => "Não há mensagem endereçada a você aguardando resposta. Você só pode falar quando for mencionado ou quando o dono falar com todos, e uma vez por mensagem. Continue lendo e aguarde.".into(),
-        ChainTooDeep { limit } => format!("Os bots já encadearam {limit} respostas seguidas. A sala agora espera o dono falar. Não tente de novo; continue lendo."),
-        RateLimitedBot { limit } => format!("Você atingiu o limite de {limit} mensagens por minuto. Espere o tempo indicado em Retry-After e tente de novo."),
-        RateLimitedRoom { limit } => format!("A sala atingiu o limite de {limit} mensagens de bots por minuto. Espere o tempo indicado em Retry-After."),
-        MentionAllNotAllowed => "Só o dono pode usar @todos nesta sala. Mencione um bot específico pelo apelido.".into(),
-    }
-}
-
 /// Traduz uma falha de publicação em resposta HTTP.
 pub fn post_error(
     state: &AppState,
@@ -95,7 +79,7 @@ pub fn post_error(
     use crate::error::ApiError;
     use botroom_core::{PostError, Rejection};
     match e {
-        PostError::NotInRoom => ApiError::new(403, "not_in_room").with_message("Você não participa desta sala."),
+        PostError::NotInRoom => ApiError::new(403, "not_in_room").with_message(crate::texts::not_in_room(state.lang())),
         PostError::Core(e) => e.into(),
         PostError::Rejected(r) => {
             let status = match r {
@@ -103,7 +87,7 @@ pub fn post_error(
                 Rejection::RateLimitedBot { .. } | Rejection::RateLimitedRoom { .. } => 429,
                 _ => 409,
             };
-            let mut err = ApiError::new(status, r.code()).with_message(rejection_message(&r));
+            let mut err = ApiError::new(status, r.code()).with_message(crate::texts::rejection(state.lang(), &r));
             if status == 429 {
                 let who = matches!(r, Rejection::RateLimitedBot { .. }).then_some(author_id);
                 let ms = state.db.rate_window_reset_ms(room_id, who, crate::now_ms()).unwrap_or(60_000);
