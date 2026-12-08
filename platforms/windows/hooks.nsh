@@ -6,6 +6,11 @@
 ; primeira coisa que ele mostra é a escolha do idioma, com o inglês já
 ; marcado; a escolha vai para o hub, que a usa no painel e no convite dos bots.
 
+; ---- Ícone no topo das telas -------------------------------------------
+; A imagem do topo (icons/installer-header.bmp) traz o ícone do app à direita,
+; onde o texto do título não chega.
+!define MUI_HEADERIMAGE_RIGHT
+
 ; ---- Escolha do idioma -------------------------------------------------
 ; A macro do NSIS marcaria o idioma do Windows. Esta marca sempre o inglês,
 ; e não pergunta nada em instalação silenciosa, passiva ou de atualização.
