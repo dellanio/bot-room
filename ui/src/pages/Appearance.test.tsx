@@ -50,12 +50,12 @@ describe("aparência", () => {
     expect(screen.getByRole("heading", { level: 1, name: t.manage.appearance })).toBeInTheDocument();
   });
 
-  it("offers_the_four_themes_with_cobalt_selected", () => {
+  it("offers_the_five_themes_with_cobalt_selected", () => {
     server();
     render(<Harness start={owner} />);
     const group = within(screen.getByRole("radiogroup", { name: t.appearance.theme }));
     const radios = group.getAllByRole("radio");
-    expect(radios.map((r) => r.getAttribute("value"))).toEqual(["obsidian-amber", "graphite-moss", "midnight-cobalt", "porcelain-glass"]);
+    expect(radios.map((r) => r.getAttribute("value"))).toEqual(["obsidian-amber", "obsidian-violet", "graphite-moss", "midnight-cobalt", "porcelain-glass"]);
     expect(group.getByRole("radio", { name: /Midnight Cobalt/ })).toBeChecked();
     expect(group.getByRole("radio", { name: new RegExp(`Porcelain Glass.*${t.appearance.light}`) })).not.toBeChecked();
   });

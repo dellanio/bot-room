@@ -1,4 +1,4 @@
-/* BotRoom — vidro em quatro temas. Cada arquivo cuida de uma parte da tela. */
+/* BotRoom — vidro em cinco temas. Cada arquivo cuida de uma parte da tela. */
 @import "./styles/themes.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";

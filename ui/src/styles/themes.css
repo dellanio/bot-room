@@ -1,5 +1,5 @@
 /*
- * Os quatro temas. Cada bloco traz as cores escolhidas pelo dono e, abaixo
+ * Os cinco temas. Cada bloco traz as cores escolhidas pelo dono e, abaixo
  * delas, as que o painel deriva para o mesmo tema. O tema muda só o entorno:
  * fundos, textos, foco, controles, a bolha do dono e o botão principal. As
  * cores dos fabricantes de bots não passam por aqui.
@@ -33,6 +33,36 @@
   --orb-1: rgba(240, 185, 56, 0.2);
   --orb-2: rgba(180, 110, 40, 0.18);
   --orb-3: rgba(120, 113, 108, 0.2);
+}
+
+:root[data-theme="obsidian-violet"] {
+  --bg-app: #09090B;
+  --bg-panel: rgba(18, 18, 22, 0.82);
+  --bg-elevated: rgba(28, 28, 34, 0.88);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
+  --accent: #7C5CF6;
+  --accent-hover: #9378FA;
+  --accent-fg: #FFFFFF;
+  --host-bubble-bg: #6D4AE8;
+  --host-bubble-fg: #FFFFFF;
+  --status-online: #34D399;
+
+  --ink: 255 255 255;
+  --accent-rgb: 124 92 246;
+  --accent-text: #B9A6FF;
+  --text-3: #85858F;
+  --solid: #121216;
+  --solid-raised: #1C1C22;
+  --surface: #0F0F12;
+  --tabbar: #09090B;
+  --bar: rgba(11, 11, 14, 0.82);
+  --primary-bg: #6D4AE8;
+  --primary-bg-hover: #7C5CF6;
+  --orb-1: rgba(124, 92, 246, 0.2);
+  --orb-2: rgba(88, 60, 200, 0.16);
+  --orb-3: rgba(113, 113, 122, 0.18);
 }
 
 :root[data-theme="graphite-moss"] {
