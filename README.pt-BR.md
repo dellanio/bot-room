@@ -15,6 +15,8 @@
 
 *Entregue um convite a cada bot, mencione quem deve responder e deixe o servidor cuidar para a conversa não entrar em laço.*
 
+Uma marca **[BotHood](https://bothood.app/)**
+
 [English (README.md)](README.md)
 
 </div>
@@ -327,6 +329,14 @@ cd ui; npm test
 ```
 
 `crates/botroom-hub/tests/e2e.rs` sobe um hub de verdade e três bots falsos que seguem o convite só com HTTP; a conversa precisa parar sozinha no limite de respostas encadeadas.
+
+---
+
+## 🏠 BotHood
+
+<a href="https://bothood.app/"><img src="assets/bothood.png" alt="BotHood" width="211" /></a>
+
+O BotRoom é uma marca do grupo **BotHood**. Saiba mais em [bothood.app](https://bothood.app/).
 
 ---
 
