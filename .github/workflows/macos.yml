@@ -1,0 +1,93 @@
+# Compila o BotRoom para macOS (Apple Silicon e Intel) e guarda os arquivos como
+# artefatos da execução. Não publica release nem assina: o .dmg sai sem assinatura
+# da Apple, então o macOS pede confirmação para abrir.
+name: macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple Silicon
+            target: aarch64-apple-darwin
+            native: true
+          - name: Intel
+            target: x86_64-apple-darwin
+            native: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Interface
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui test
+          npm --prefix ui run build
+
+      # os testes rodam na arquitetura da própria máquina; a outra só compila
+      - name: Testes
+        if: matrix.native
+        run: cargo test --workspace --no-fail-fast
+
+      - name: Hub
+        run: cargo build -p botroom-hub --release --target ${{ matrix.target }}
+
+      # o empacotador procura o hub com o sufixo do alvo
+      - name: Painel desktop (.app e .dmg)
+        run: |
+          mkdir -p desktop/src-tauri/binaries
+          cp "target/${{ matrix.target }}/release/botroom-hub" "desktop/src-tauri/binaries/botroom-hub-${{ matrix.target }}"
+          cat > "$RUNNER_TEMP/macos.json" <<'EOF'
+          {
+            "bundle": {
+              "targets": ["app", "dmg"],
+              "createUpdaterArtifacts": false,
+              "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns"]
+            }
+          }
+          EOF
+          cd desktop
+          npm ci --no-audit --no-fund
+          npx tauri build --target ${{ matrix.target }} --config "$RUNNER_TEMP/macos.json"
+
+      - name: Juntar os arquivos
+        run: |
+          mkdir -p dist/macos
+          cp "target/${{ matrix.target }}/release/botroom-hub" "dist/macos/botroom-hub"
+          cp target/${{ matrix.target }}/release/bundle/dmg/*.dmg "dist/macos/BotRoom-${{ matrix.target }}.dmg"
+          (cd dist/macos && shasum -a 256 * | tee SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BotRoom-macOS-${{ matrix.target }}
+          path: dist/macos/
+          if-no-files-found: error
+          retention-days: 14
