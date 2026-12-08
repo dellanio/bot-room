@@ -67,9 +67,10 @@
 /* sem escolha guardada, vale este */
 :root, [data-theme="midnight-cobalt"] {
   --bg-app: #090C12;
-  --bg-panel: rgba(18, 24, 36, 0.78);
-  --bg-elevated: rgba(26, 35, 52, 0.85);
-  --border-subtle: rgba(148, 163, 184, 0.12);
+  /* vidro: os painéis são quase só um véu sobre o brilho do fundo */
+  --bg-panel: rgba(18, 24, 36, 0.4);
+  --bg-elevated: rgba(148, 163, 184, 0.07);
+  --border-subtle: rgba(148, 163, 184, 0.14);
   --text-primary: #F1F5F9;
   --text-secondary: #94A3B8;
   --accent: #4F8CFF;
@@ -85,12 +86,27 @@
   --text-3: #8492A8;
   --solid: #121824;
   --solid-raised: #1A2334;
-  --surface: #0E131D;
-  --tabbar: #090C12;
-  --bar: rgba(10, 13, 20, 0.8);
-  --orb-1: rgba(37, 99, 235, 0.5);
-  --orb-2: rgba(6, 182, 212, 0.3);
-  --orb-3: rgba(99, 102, 241, 0.32);
+  --surface: rgba(12, 17, 27, 0.42);
+  --tabbar: rgba(6, 9, 15, 0.4);
+  --bar: rgba(10, 13, 20, 0.55);
+  --orb-1: rgba(37, 99, 235, 0.6);
+  --orb-2: rgba(6, 182, 212, 0.45);
+  --orb-3: rgba(124, 58, 237, 0.4);
+}
+
+/* só deste tema: os outros não podem herdar estes valores pelo :root do bloco acima */
+:root:not([data-theme]), :root[data-theme="midnight-cobalt"] {
+  --theme-blur: blur(24px) saturate(150%);
+  --glass-highlight: rgba(186, 220, 255, 0.16);
+  --primary-bg: linear-gradient(135deg, #22D3EE, #3B82F6);
+  --primary-bg-hover: linear-gradient(135deg, #4FDDF3, #5B96F8);
+  --primary-glow: 0 8px 28px -6px rgba(34, 211, 238, 0.5);
+  --orb-opacity: 0.5;
+  --aurora:
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(37, 99, 235, 0.3), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 88% 12%, rgba(124, 58, 237, 0.22), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 78% 96%, rgba(6, 182, 212, 0.24), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 8% 8%, rgba(59, 130, 246, 0.26), transparent 70%);
 }
 
 :root[data-theme="porcelain-glass"] {

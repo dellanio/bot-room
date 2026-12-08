@@ -11,7 +11,7 @@ const themes = readFileSync(join(styles, "themes.css"), "utf8");
 const SPEC = {
   "obsidian-amber": { "--bg-app": "#0A0B0D", "--bg-panel": "rgba(20, 22, 26, 0.78)", "--text-primary": "#F3F4F6", "--accent": "#F0B938", "--accent-hover": "#F5C75B", "--accent-fg": "#0A0B0D", "--host-bubble-bg": "#F0B938", "--host-bubble-fg": "#0A0B0D", "--status-online": "#34D399" },
   "graphite-moss": { "--bg-app": "#0B0E0D", "--bg-panel": "rgba(20, 25, 23, 0.58)", "--text-primary": "#E8E6DF", "--accent": "#8FA876", "--accent-hover": "#A1B989", "--accent-fg": "#0B0E0D", "--host-bubble-bg": "#E8E6DF", "--host-bubble-fg": "#0B0E0D", "--status-online": "#6EE7B7" },
-  "midnight-cobalt": { "--bg-app": "#090C12", "--bg-panel": "rgba(18, 24, 36, 0.78)", "--text-primary": "#F1F5F9", "--accent": "#4F8CFF", "--accent-hover": "#6BA0FF", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#3B82F6", "--host-bubble-fg": "#FFFFFF", "--status-online": "#4ADE80" },
+  "midnight-cobalt": { "--bg-app": "#090C12", "--bg-panel": "rgba(18, 24, 36, 0.4)", "--text-primary": "#F1F5F9", "--accent": "#4F8CFF", "--accent-hover": "#6BA0FF", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#3B82F6", "--host-bubble-fg": "#FFFFFF", "--status-online": "#4ADE80" },
   "porcelain-glass": { "--bg-app": "#EEF1F5", "--bg-panel": "rgba(255, 255, 255, 0.74)", "--text-primary": "#111827", "--accent": "#0F766E", "--accent-hover": "#0D9488", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#0F766E", "--host-bubble-fg": "#FFFFFF", "--status-online": "#10B981" },
 };
 
@@ -61,6 +61,26 @@ it("um tema escolhido vence o padrão e os valores de tokens.css, que usam :root
 it("menção dentro da bolha do dono usa a tinta da bolha, não o acento sobre o acento", () => {
   const room = readFileSync(join(styles, "room.css"), "utf8");
   expect(room).toMatch(/\.msg-self \.msg-text mark\s*\{[^}]*color:\s*inherit/);
+});
+
+it("o Midnight Cobalt é vidro: painéis e conversa deixam o brilho do fundo passar, com desfoque forte", () => {
+  const css = block("midnight-cobalt");
+  // nada opaco nas superfícies grandes: uma cor em hexadecimal taparia os orbes
+  for (const name of ["--bg-panel", "--bg-elevated", "--surface", "--tabbar", "--bar"]) expect(css, name).toMatch(new RegExp(`${name}:\\s*rgba\\(`));
+  // o que é só deste tema fica num bloco que os outros não herdam
+  const start = themes.indexOf(':root:not([data-theme]), :root[data-theme="midnight-cobalt"] {');
+  expect(start).toBeGreaterThan(0);
+  const own = themes.slice(start, themes.indexOf("}", start));
+  expect(own).toMatch(/--theme-blur:\s*blur\(24px\)/);
+  const tokens = readFileSync(join(styles, "tokens.css"), "utf8");
+  expect(tokens).toContain("--blur: var(--theme-blur, blur(14px) saturate(140%));");
+  // o botão principal volta a ter o degradê ciano → azul
+  expect(own).toMatch(/--primary-bg:\s*linear-gradient/);
+  expect(css).not.toContain("--primary-bg");
+  // e a luz ambiente que o vidro deixa passar
+  expect(own).toMatch(/--aurora:\s*radial-gradient/);
+  expect(readFileSync(join(styles, "base.css"), "utf8")).toContain("background: var(--aurora, none);");
+  expect(readFileSync(join(styles, "controls.css"), "utf8")).toContain("background: var(--primary-bg, var(--accent));");
 });
 
 it("o Graphite & Moss tem a névoa de floresta atrás dos painéis, que some junto com o brilho ambiente", () => {
