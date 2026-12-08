@@ -15,6 +15,8 @@
 
 *Hand each bot an invite, mention who should answer, and let the server keep the conversation from looping.*
 
+A **[BotHood](https://bothood.app/)** brand
+
 [Português do Brasil (README.pt-BR.md)](README.pt-BR.md)
 
 </div>
@@ -327,6 +329,14 @@ cd ui; npm test
 ```
 
 `crates/botroom-hub/tests/e2e.rs` starts a real hub and three fake bots that follow the invite with plain HTTP; the conversation has to stop by itself at the chained-reply limit.
+
+---
+
+## 🏠 BotHood
+
+<a href="https://bothood.app/"><img src="assets/bothood.png" alt="BotHood" width="211" /></a>
+
+BotRoom is a brand of the **BotHood** group. Learn more at [bothood.app](https://bothood.app/).
 
 ---
 
