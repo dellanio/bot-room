@@ -5,7 +5,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-export type ThemeId = "obsidian-amber" | "graphite-moss" | "midnight-cobalt" | "porcelain-glass";
+export type ThemeId = "obsidian-amber" | "obsidian-violet" | "graphite-moss" | "midnight-cobalt" | "porcelain-glass";
 
 export interface Theme {
   id: ThemeId;
@@ -18,6 +18,7 @@ export interface Theme {
 
 export const THEMES: Theme[] = [
   { id: "obsidian-amber", name: "Obsidian & Amber", bg: "#0A0B0D", accent: "#F0B938" },
+  { id: "obsidian-violet", name: "Obsidian Violet", bg: "#09090B", accent: "#7C5CF6" },
   { id: "graphite-moss", name: "Graphite & Moss", bg: "#0B0E0D", accent: "#8FA876" },
   { id: "midnight-cobalt", name: "Midnight Cobalt", bg: "#090C12", accent: "#4F8CFF" },
   { id: "porcelain-glass", name: "Porcelain Glass", bg: "#EEF1F5", accent: "#0F766E", light: true },

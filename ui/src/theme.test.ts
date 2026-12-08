@@ -6,9 +6,9 @@ beforeEach(() => {
 });
 
 describe("temas", () => {
-  it("four_themes_with_cobalt_as_default", () => {
-    expect(THEMES.map((t) => t.id)).toEqual(["obsidian-amber", "graphite-moss", "midnight-cobalt", "porcelain-glass"]);
-    expect(THEMES.map((t) => t.name)).toEqual(["Obsidian & Amber", "Graphite & Moss", "Midnight Cobalt", "Porcelain Glass"]);
+  it("five_themes_with_cobalt_as_default", () => {
+    expect(THEMES.map((t) => t.id)).toEqual(["obsidian-amber", "obsidian-violet", "graphite-moss", "midnight-cobalt", "porcelain-glass"]);
+    expect(THEMES.map((t) => t.name)).toEqual(["Obsidian & Amber", "Obsidian Violet", "Graphite & Moss", "Midnight Cobalt", "Porcelain Glass"]);
     expect(DEFAULT_THEME).toBe("midnight-cobalt");
     expect(THEMES.filter((t) => t.light).map((t) => t.id)).toEqual(["porcelain-glass"]);
   });

@@ -284,6 +284,8 @@ export const en = {
   inspector: {
     bots: "Bots in the room",
     antiLoop: "Anti-loop protection",
+    expand: "Expand",
+    collapse: "Collapse",
     chain: "Chained replies",
     botRate: "Messages per minute, per bot",
     roomRate: "Messages per minute, in the room",

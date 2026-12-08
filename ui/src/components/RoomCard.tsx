@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from "react";
 import { api } from "../api";
+import { useStored } from "../hooks";
 import { t } from "../strings";
 import type { Room } from "../types";
+import { CollapseButton } from "./CollapseButton";
 
 const MIN_CHARS = 100;
 const MAX_CHARS = 32000;
@@ -18,6 +20,7 @@ export function RoomCard({ room, onSaved, onError }: Props) {
   const [chars, setChars] = useState(String(room.settings.max_message_chars));
   const [bad, setBad] = useState<{ name?: boolean; chars?: boolean }>({});
   const hintId = useId();
+  const [open, setOpen] = useStored("botroom-insp-room", false);
 
   useEffect(() => {
     setName(room.name);
@@ -44,7 +47,11 @@ export function RoomCard({ room, onSaved, onError }: Props) {
     setBad((b) => ({ ...b, chars: false }));
     if (n === room.settings.max_message_chars) return;
     try {
-      onSaved(await api.updateRoom(room.id, { settings: { ...room.settings, max_message_chars: n } }));
+      onSaved(
+        await api.updateRoom(room.id, {
+          settings: { ...room.settings, max_message_chars: n },
+        }),
+      );
     } catch (e) {
       setChars(String(room.settings.max_message_chars));
       onError(e);
@@ -62,35 +69,47 @@ export function RoomCard({ room, onSaved, onError }: Props) {
     <section className="glass-card insp-card">
       <div className="panel-head">
         <h2>{t.settings.room}</h2>
+        <CollapseButton open={open} title={t.settings.room} onToggle={() => setOpen(!open)} />
       </div>
-      <label className="field">
-        <span>{t.settings.roomName}</span>
-        <input value={name} maxLength={60} aria-invalid={bad.name || undefined} onChange={(e) => setName(e.target.value)} onBlur={() => void saveName()} onKeyDown={onEnter(() => void saveName())} />
-      </label>
-      {bad.name ? (
-        <small className="field-error" role="alert">
-          {t.inspector.nameInvalid}
-        </small>
+      {open ? (
+        <>
+          <label className="field">
+            <span>{t.settings.roomName}</span>
+            <input
+              value={name}
+              maxLength={60}
+              aria-invalid={bad.name || undefined}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => void saveName()}
+              onKeyDown={onEnter(() => void saveName())}
+            />
+          </label>
+          {bad.name ? (
+            <small className="field-error" role="alert">
+              {t.inspector.nameInvalid}
+            </small>
+          ) : null}
+          <label className="field">
+            <span>{t.settings.max_message_chars}</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={MIN_CHARS}
+              max={MAX_CHARS}
+              step={1}
+              value={chars}
+              aria-invalid={bad.chars || undefined}
+              aria-describedby={hintId}
+              onChange={(e) => setChars(e.target.value)}
+              onBlur={() => void saveChars()}
+              onKeyDown={onEnter(() => void saveChars())}
+            />
+          </label>
+          <small id={hintId} className={bad.chars ? "field-error" : undefined}>
+            {t.settings.range(MIN_CHARS, MAX_CHARS)}
+          </small>
+        </>
       ) : null}
-      <label className="field">
-        <span>{t.settings.max_message_chars}</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={MIN_CHARS}
-          max={MAX_CHARS}
-          step={1}
-          value={chars}
-          aria-invalid={bad.chars || undefined}
-          aria-describedby={hintId}
-          onChange={(e) => setChars(e.target.value)}
-          onBlur={() => void saveChars()}
-          onKeyDown={onEnter(() => void saveChars())}
-        />
-      </label>
-      <small id={hintId} className={bad.chars ? "field-error" : undefined}>
-        {t.settings.range(MIN_CHARS, MAX_CHARS)}
-      </small>
     </section>
   );
 }
