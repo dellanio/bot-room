@@ -12,6 +12,7 @@ pub mod invite;
 pub mod lang;
 pub mod listen;
 pub mod net;
+pub mod nets;
 pub mod service;
 pub mod state;
 pub mod texts;

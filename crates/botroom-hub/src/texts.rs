@@ -280,10 +280,10 @@ pub fn retract_window_closed(l: Lang, minutes: i64) -> String {
 pub fn webhook_refused(l: Lang, reason: &str) -> String {
     fill(
         l.pick([
-            "Webhook refused: {reason}. Give an http:// URL that resolves to an address on the owner's Tailscale network (100.64.0.0/10).",
-            "Webhook recusado: {reason}. Informe uma URL http:// que resolva para um endereço da rede Tailscale do dono (100.64.0.0/10).",
-            "Webhook rechazado: {reason}. Indica una URL http:// que resuelva a una dirección de la red Tailscale del dueño (100.64.0.0/10).",
-            "Webhook 被拒绝：{reason}。请提供一个 http:// 地址，并且它解析到所有者 Tailscale 网络（100.64.0.0/10）中的地址。",
+            "Webhook refused: {reason}. Give an http:// URL that resolves to an address on the owner's Tailscale network (100.64.0.0/10) or on another network the owner allowed.",
+            "Webhook recusado: {reason}. Informe uma URL http:// que resolva para um endereço da rede Tailscale do dono (100.64.0.0/10) ou de outra rede que o dono autorizou.",
+            "Webhook rechazado: {reason}. Indica una URL http:// que resuelva a una dirección de la red Tailscale del dueño (100.64.0.0/10) o de otra red que el dueño haya autorizado.",
+            "Webhook 被拒绝：{reason}。请提供一个 http:// 地址，并且它解析到所有者 Tailscale 网络（100.64.0.0/10）或所有者允许的其他网络中的地址。",
         ]),
         &[("reason", &reason)],
     )
@@ -299,10 +299,10 @@ pub fn url_invalid(l: Lang) -> &'static str {
 
 pub fn url_not_http(l: Lang) -> &'static str {
     l.pick([
-        "the URL must start with http:// (the Tailscale network already encrypts the traffic)",
-        "a URL precisa começar com http:// (a rede Tailscale já cifra o tráfego)",
-        "la URL debe empezar por http:// (la red Tailscale ya cifra el tráfico)",
-        "URL 必须以 http:// 开头（Tailscale 网络已经加密了流量）",
+        "the URL must start with http:// (BotRoom only talks inside the owner's private network)",
+        "a URL precisa começar com http:// (o BotRoom só conversa dentro da rede privada do dono)",
+        "la URL debe empezar por http:// (BotRoom solo habla dentro de la red privada del dueño)",
+        "URL 必须以 http:// 开头（BotRoom 只在所有者的私有网络内通信）",
     ])
 }
 
@@ -343,13 +343,13 @@ pub fn name_without_address(l: Lang, host: &str) -> String {
     )
 }
 
-pub fn not_tailscale_address(l: Lang, ip: std::net::IpAddr) -> String {
+pub fn address_not_allowed(l: Lang, ip: std::net::IpAddr) -> String {
     fill(
         l.pick([
-            "{ip} is not an address on the Tailscale network",
-            "{ip} não é um endereço da rede Tailscale",
-            "{ip} no es una dirección de la red Tailscale",
-            "{ip} 不是 Tailscale 网络中的地址",
+            "{ip} is not on the Tailscale network or on a network the owner allowed",
+            "{ip} não está na rede Tailscale nem em uma rede que o dono autorizou",
+            "{ip} no está en la red Tailscale ni en una red que el dueño haya autorizado",
+            "{ip} 不在 Tailscale 网络中，也不在所有者允许的网络中",
         ]),
         &[("ip", &ip)],
     )
@@ -366,10 +366,61 @@ pub fn bot_answered_status(l: Lang, status: u16) -> String {
 
 pub fn forbidden_source(l: Lang) -> &'static str {
     l.pick([
-        "BotRoom only accepts connections from this machine or from the Tailscale network.",
-        "O BotRoom só aceita conexões desta máquina ou da rede Tailscale.",
-        "BotRoom solo acepta conexiones de esta máquina o de la red Tailscale.",
-        "BotRoom 只接受来自本机或 Tailscale 网络的连接。",
+        "BotRoom only accepts connections from this machine, from the Tailscale network or from a network the owner allowed.",
+        "O BotRoom só aceita conexões desta máquina, da rede Tailscale ou de uma rede que o dono autorizou.",
+        "BotRoom solo acepta conexiones de esta máquina, de la red Tailscale o de una red que el dueño haya autorizado.",
+        "BotRoom 只接受来自本机、Tailscale 网络或所有者允许的网络的连接。",
+    ])
+}
+
+// ---- Redes permitidas ----
+
+pub fn network_local_only(l: Lang) -> &'static str {
+    l.pick([
+        "The allowed networks can only be changed on the machine where BotRoom runs.",
+        "As redes permitidas só podem ser alteradas na máquina em que o BotRoom roda.",
+        "Las redes permitidas solo se pueden cambiar en la máquina donde corre BotRoom.",
+        "只能在运行 BotRoom 的机器上更改允许的网络。",
+    ])
+}
+
+pub fn range_invalid(l: Lang, cidr: &str) -> String {
+    fill(
+        l.pick([
+            "\"{cidr}\" is not a network range. Use the address/prefix format, such as 192.168.1.0/24.",
+            "\"{cidr}\" não é uma faixa de rede. Use o formato endereço/prefixo, como 192.168.1.0/24.",
+            "\"{cidr}\" no es un rango de red. Usa el formato dirección/prefijo, como 192.168.1.0/24.",
+            "“{cidr}”不是网络范围。请使用 地址/前缀 的格式，例如 192.168.1.0/24。",
+        ]),
+        &[("cidr", &cidr)],
+    )
+}
+
+pub fn range_not_private(l: Lang, cidr: &str) -> String {
+    fill(
+        l.pick([
+            "{cidr} includes public addresses. Only private networks are accepted (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7), so BotRoom never answers the open internet.",
+            "{cidr} inclui endereços públicos. Só redes privadas são aceitas (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7), para o BotRoom nunca responder à internet aberta.",
+            "{cidr} incluye direcciones públicas. Solo se aceptan redes privadas (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7), para que BotRoom nunca responda a internet abierta.",
+            "{cidr} 包含公网地址。只接受私有网络（10.0.0.0/8、172.16.0.0/12、192.168.0.0/16、100.64.0.0/10、fc00::/7），这样 BotRoom 就不会响应公开的互联网。",
+        ]),
+        &[("cidr", &cidr)],
+    )
+}
+
+pub fn too_many_ranges(l: Lang, max: usize) -> String {
+    fill(
+        l.pick(["At most {max} network ranges.", "No máximo {max} faixas de rede.", "Como máximo {max} rangos de red.", "最多 {max} 个网络范围。"]),
+        &[("max", &max)],
+    )
+}
+
+pub fn invite_url_invalid(l: Lang) -> &'static str {
+    l.pick([
+        "The invite address must be http://machine:port, with nothing after it. Example: http://192.168.1.10:8780",
+        "O endereço do convite precisa ser http://máquina:porta, sem nada depois. Exemplo: http://192.168.1.10:8780",
+        "La dirección de la invitación debe ser http://máquina:puerto, sin nada después. Ejemplo: http://192.168.1.10:8780",
+        "邀请地址必须是 http://机器:端口，后面不带任何内容。例如：http://192.168.1.10:8780",
     ])
 }
 
@@ -543,7 +594,7 @@ mod tests {
                 webhook_refused(l, url_invalid(l)),
                 name_unresolved(l, "meu-pc"),
                 name_without_address(l, "meu-pc"),
-                not_tailscale_address(l, "8.8.8.8".parse().unwrap()),
+                address_not_allowed(l, "8.8.8.8".parse().unwrap()),
                 bot_answered_status(l, 500),
                 unknown_language(l),
                 unknown_provider(l, "xai, hermes"),

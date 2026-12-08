@@ -23,6 +23,8 @@ const green: Diag = {
     service: "running",
     reachable_via_tailnet: true,
     firewall_rule: true,
+    extra_firewall_rule: null,
+    extra_networks: 0,
   },
 };
 
@@ -117,6 +119,49 @@ describe("Setup", () => {
       expect(next()).toBeDisabled();
       view.unmount();
     }
+  });
+
+  it("without_tailscale_another_private_network_unlocks_the_wizard", async () => {
+    fakeServer(broken("not_installed"));
+    let net = {
+      ranges: [] as { cidr: string; label: string }[],
+      cli_ranges: [],
+      invite_url: null as string | null,
+      invite_url_fixed: false,
+      public_url: "http://localhost:8780",
+      port: 8780,
+      can_edit: true,
+      local_networks: [{ name: "Ethernet", ip: "192.168.1.10", cidr: "192.168.1.0/24" }],
+      firewall: "managed",
+      firewall_command: null,
+      firewall_error: null,
+    };
+    const inner = globalThis.fetch as unknown as (url: string) => Promise<Response>;
+    const puts: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url !== "/api/v1/network") return inner(url);
+        if (init?.method === "PUT") {
+          const body = JSON.parse(init.body as string);
+          puts.push(body);
+          net = { ...net, ranges: body.ranges, invite_url: body.invite_url ?? net.invite_url };
+        }
+        return new Response(JSON.stringify(net), { status: 200 });
+      }),
+    );
+    const user = userEvent.setup();
+    show();
+    expect(await screen.findByText(t.setup.network.fix.not_installed)).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: t.net.other }));
+    expect(screen.getByText(t.net.otherIntro)).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: t.net.suggest("Ethernet", "192.168.1.0/24") }));
+    // no assistente, escolher a rede já define por onde os bots entram
+    expect(puts).toEqual([{ ranges: [{ cidr: "192.168.1.0/24", label: "Ethernet" }], invite_url: "http://192.168.1.10:8780" }]);
+    expect(await screen.findByText(t.net.warning)).toBeInTheDocument();
+    expect(next()).toBeEnabled();
   });
 
   it("network_step_blocks_when_diag_fails", async () => {

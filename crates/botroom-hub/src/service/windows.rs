@@ -240,6 +240,7 @@ fn uninstall(data_dir: &Path, purge_data: bool) -> anyhow::Result<()> {
         Err(e) => return Err(explain(e)),
     }
     let _ = Command::new("netsh").args(firewall_delete_args()).output();
+    let _ = Command::new("netsh").args(super::firewall_extra_delete_args()).output();
     if purge_data && data_dir.exists() {
         std::fs::remove_dir_all(data_dir).with_context(|| format!("não consegui apagar {}", data_dir.display()))?;
     }
@@ -295,7 +296,7 @@ fn serve_as_service(data_dir: PathBuf, port: u16) -> anyhow::Result<()> {
 
     report(ServiceState::StartPending, 0);
     let result = (|| -> anyhow::Result<()> {
-        let cfg = Config { data_dir, port, public_url: None, allow_any_source: false, as_service: true };
+        let cfg = Config { data_dir, port, public_url: None, allow_any_source: false, allow_ranges: Vec::new(), as_service: true };
         let rt = tokio::runtime::Runtime::new()?;
         // Reporta "rodando" assim que o laço começa; se a porta estiver ocupada,
         // run_hub volta com erro e o serviço é reportado como parado com falha.

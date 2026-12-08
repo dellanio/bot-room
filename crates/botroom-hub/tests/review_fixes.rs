@@ -16,6 +16,7 @@ fn config(dir: &std::path::Path, port: u16, public_url: Option<&str>) -> Config 
         port,
         public_url: public_url.map(str::to_string),
         allow_any_source: false,
+        allow_ranges: Vec::new(),
         as_service: false,
     }
 }

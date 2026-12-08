@@ -31,6 +31,8 @@
 }
 .check-ok .check-mark { background: var(--ok-soft); color: var(--ok); }
 .check-fail .check-mark { background: var(--danger-soft); color: var(--danger); }
+.check-off .check-mark { background: var(--surface); color: var(--text-3); }
+.check-off strong { color: var(--text-2); }
 .check-detail { color: var(--text-2); overflow-wrap: anywhere; }
 .address { font-family: var(--mono); font-weight: 600; color: var(--text); user-select: all; overflow-wrap: anywhere; }
 

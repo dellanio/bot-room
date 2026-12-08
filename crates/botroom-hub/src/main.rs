@@ -4,7 +4,7 @@ use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(name = "botroom-hub", version, about = "BotRoom: sala de chat para bots na sua rede Tailscale")]
+#[command(name = "botroom-hub", version, about = "BotRoom: sala de chat para bots na sua rede privada")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -25,6 +25,9 @@ enum Command {
         /// Aceita conexões de qualquer origem. Só para depuração.
         #[arg(long)]
         allow_any_source: bool,
+        /// Aceita também esta faixa de rede privada (CIDR), como 192.168.1.0/24. Pode repetir.
+        #[arg(long = "allow-range", value_name = "CIDR")]
+        allow_range: Vec<String>,
     },
     /// Escuta uma sala e entrega cada mensagem endereçada ao bot a um comando.
     Listen {
@@ -54,13 +57,14 @@ enum Command {
 fn main() -> anyhow::Result<()> {
     let Cli { command } = Cli::parse();
     match command {
-        Command::Run { data_dir, port, public_url, allow_any_source } => {
+        Command::Run { data_dir, port, public_url, allow_any_source, allow_range } => {
             tracing_subscriber::fmt().init();
             let cfg = Config {
                 data_dir: data_dir.unwrap_or_else(default_data_dir),
                 port,
                 public_url,
                 allow_any_source,
+                allow_ranges: allow_range,
                 as_service: false,
             };
             tokio::runtime::Runtime::new()?.block_on(run_hub(cfg, async {

@@ -200,6 +200,10 @@ pub struct AppState {
     pub panel_secret: Arc<String>,
     /// Último nome desta máquina na tailnet que o Tailscale informou.
     tailnet_name: Arc<Mutex<Option<String>>>,
+    /// Faixas de rede aceitas além da própria máquina e do Tailscale.
+    pub nets: crate::nets::Nets,
+    /// Endereço do convite escolhido no painel, se houver.
+    invite_url: Arc<Mutex<Option<String>>>,
     /// Idioma da instalação.
     lang: Arc<lang::Current>,
 }
@@ -232,6 +236,9 @@ impl AppState {
         if let Err(e) = make_private(&secret_path) {
             tracing::warn!(arquivo = %secret_path.display(), erro = %e, "não consegui restringir o acesso ao segredo do painel");
         }
+        let stored = load_ranges(&db)?;
+        let nets = crate::nets::Nets::new(effective_ranges(&stored, &cfg.allow_ranges)?);
+        let invite_url = db.config_get(INVITE_URL_KEY)?.filter(|u| !u.is_empty());
         // com endereço fixo não há por que perguntar ao Tailscale
         let tailnet_name = if cfg.public_url.is_some() { None } else { crate::diag::read_tailscale().dns_name };
         Ok(AppState {
@@ -240,6 +247,8 @@ impl AppState {
             hub: Arc::new(Hub::default()),
             panel_secret: Arc::new(panel_secret),
             tailnet_name: Arc::new(Mutex::new(tailnet_name)),
+            nets,
+            invite_url: Arc::new(Mutex::new(invite_url)),
             lang: Arc::new(lang::Current::new(lang)),
         })
     }
@@ -267,9 +276,48 @@ impl AppState {
         if let Some(fixed) = &self.cfg.public_url {
             return fixed.clone();
         }
+        if let Some(chosen) = self.invite_url_setting() {
+            return chosen;
+        }
         let name = self.tailnet_name.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let host = name.unwrap_or_else(|| gethostname::gethostname().to_string_lossy().to_lowercase());
         format!("http://{host}:{}", self.cfg.port)
+    }
+
+    /// O pedido pode entrar? Vale para a própria máquina, o Tailscale e as
+    /// faixas que o dono autorizou.
+    pub fn source_allowed(&self, ip: std::net::IpAddr) -> bool {
+        self.cfg.allow_any_source || self.nets.allows(ip)
+    }
+
+    /// Faixas gravadas pelo painel.
+    pub fn allowed_ranges(&self) -> anyhow::Result<Vec<crate::nets::AllowedRange>> {
+        load_ranges(&self.db)
+    }
+
+    /// Faixas dadas na linha de comando, já normalizadas.
+    pub fn cli_ranges(&self) -> Vec<String> {
+        self.cfg.allow_ranges.iter().filter_map(|r| crate::nets::Cidr::parse_private(r).ok()).map(|c| c.to_string()).collect()
+    }
+
+    /// Grava a lista do painel (já conferida) e passa a valer na hora.
+    pub fn set_allowed_ranges(&self, ranges: &[crate::nets::AllowedRange]) -> anyhow::Result<()> {
+        let effective = effective_ranges(ranges, &self.cfg.allow_ranges)?;
+        self.db.config_set(RANGES_KEY, &serde_json::to_string(ranges)?)?;
+        self.nets.set(effective);
+        Ok(())
+    }
+
+    /// Endereço do convite escolhido no painel.
+    pub fn invite_url_setting(&self) -> Option<String> {
+        self.invite_url.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Escolhe o endereço do convite, ou volta ao automático com `None`.
+    pub fn set_invite_url(&self, url: Option<String>) -> anyhow::Result<()> {
+        self.db.config_set(INVITE_URL_KEY, url.as_deref().unwrap_or(""))?;
+        *self.invite_url.lock().unwrap_or_else(|e| e.into_inner()) = url;
+        Ok(())
     }
 
     /// Guarda o que o Tailscale acabou de informar. Chamado por quem lê o
@@ -277,6 +325,31 @@ impl AppState {
     pub fn set_tailnet_name(&self, name: Option<String>) {
         *self.tailnet_name.lock().unwrap_or_else(|e| e.into_inner()) = name;
     }
+}
+
+const RANGES_KEY: &str = "allowed_ranges";
+const INVITE_URL_KEY: &str = "invite_url";
+
+fn load_ranges(db: &Db) -> anyhow::Result<Vec<crate::nets::AllowedRange>> {
+    Ok(match db.config_get(RANGES_KEY)? {
+        Some(raw) => serde_json::from_str(&raw).unwrap_or_default(),
+        None => Vec::new(),
+    })
+}
+
+/// Junta as faixas do painel com as da linha de comando. Faixa pública ou
+/// malformada na linha de comando impede o hub de subir, em vez de abrir demais.
+fn effective_ranges(stored: &[crate::nets::AllowedRange], cli: &[String]) -> anyhow::Result<Vec<crate::nets::Cidr>> {
+    use crate::nets::{Cidr, CidrError};
+    // o que já está gravado passou pela conferência; se alguém mexeu no banco, a faixa ruim é ignorada
+    let mut out: Vec<Cidr> = stored.iter().filter_map(|r| Cidr::parse_private(&r.cidr).ok()).collect();
+    for raw in cli {
+        out.push(Cidr::parse_private(raw).map_err(|e| match e {
+            CidrError::Invalid => anyhow::anyhow!("--allow-range {raw}: não é uma faixa de rede (use o formato 192.168.1.0/24)"),
+            CidrError::NotPrivate => anyhow::anyhow!("--allow-range {raw}: a faixa inclui endereços públicos. Só redes privadas são aceitas (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, fc00::/7)."),
+        })?);
+    }
+    Ok(out)
 }
 
 /// Dá à primeira sala o nome do idioma, enquanto ela ainda tem um dos nomes de fábrica.

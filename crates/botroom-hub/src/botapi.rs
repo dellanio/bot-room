@@ -78,7 +78,7 @@ impl FromRequestParts<AppState> for BotAuth {
         };
         let Some(bot) = bot else {
             let from = parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip().to_string());
-            // qualquer máquina da tailnet chega aqui sem token: o registro é limitado por origem
+            // qualquer máquina das redes permitidas chega aqui sem token: o registro é limitado por origem
             let key = format!("authfail:{}", from.as_deref().unwrap_or("?"));
             if st.hub.recent_count(&key, WINDOW_MS, now) < MAX_AUTH_FAIL_ROWS {
                 st.hub.record(&key, now);
@@ -474,7 +474,7 @@ async fn webhook_set(
     }
     st.hub.record(&key, now);
     // a própria máquina do hub só é destino para um bot que roda nela
-    let target = crate::webhook::resolve(&body.url, crate::net::is_loopback(from.ip()), st.lang())
+    let target = crate::webhook::resolve(&body.url, crate::net::is_loopback(from.ip()), st.lang(), &st.nets)
         .await
         .map_err(|reason| crate::webhook::url_error(st.lang(), &reason))?;
     let secret = botroom_core::token::new_token();

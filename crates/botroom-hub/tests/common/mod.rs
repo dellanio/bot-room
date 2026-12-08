@@ -43,6 +43,7 @@ pub async fn spawn_lang(lang: Option<&str>) -> TestHub {
         port: addr.port(),
         public_url: Some(base.clone()),
         allow_any_source: false,
+        allow_ranges: Vec::new(),
         as_service: false,
     };
     let state = AppState::open(cfg).unwrap();

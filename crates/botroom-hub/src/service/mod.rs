@@ -11,8 +11,10 @@ use std::path::{Path, PathBuf};
 mod windows;
 
 pub const SERVICE_NAME: &str = "BotRoom";
-pub const SERVICE_DESCRIPTION: &str = "Sala de chat para bots na sua rede Tailscale";
+pub const SERVICE_DESCRIPTION: &str = "Sala de chat para bots na sua rede privada";
 pub const FIREWALL_RULE: &str = "BotRoom (Tailscale)";
+/// Regra à parte para as redes que o dono autorizou: a do Tailscale nunca muda.
+pub const FIREWALL_RULE_EXTRA: &str = "BotRoom (outras redes)";
 /// Faixas de endereço do Tailscale: as únicas origens que a regra de firewall abre.
 pub const TAILSCALE_RANGES: &str = "100.64.0.0/10,fd7a:115c:a1e0::/48";
 /// Quanto o hub espera as conexões abertas terminarem antes de parar de vez.
@@ -167,6 +169,60 @@ fn data_dir_acl(dir: &Path, user: Option<&str>) -> Vec<Vec<String>> {
     vec![own, grant, reset]
 }
 
+/// Argumentos de `netsh` que abrem a porta para as redes autorizadas pelo dono.
+pub fn firewall_extra_add_args(port: u16, ranges: &[String]) -> Vec<String> {
+    vec![
+        "advfirewall".into(),
+        "firewall".into(),
+        "add".into(),
+        "rule".into(),
+        format!("name={FIREWALL_RULE_EXTRA}"),
+        "dir=in".into(),
+        "action=allow".into(),
+        "protocol=TCP".into(),
+        format!("localport={port}"),
+        format!("remoteip={}", ranges.join(",")),
+    ]
+}
+
+pub fn firewall_extra_delete_args() -> Vec<String> {
+    vec!["advfirewall".into(), "firewall".into(), "delete".into(), "rule".into(), format!("name={FIREWALL_RULE_EXTRA}")]
+}
+
+/// O comando que o dono roda como administrador quando o hub não é o serviço.
+pub fn firewall_extra_command(port: u16, ranges: &[String]) -> String {
+    let quote = |args: Vec<String>| args.iter().map(|a| if a.contains(' ') { format!("\"{a}\"") } else { a.clone() }).collect::<Vec<_>>().join(" ");
+    let delete = format!("netsh {}", quote(firewall_extra_delete_args()));
+    if ranges.is_empty() { delete } else { format!("{delete} & netsh {}", quote(firewall_extra_add_args(port, ranges))) }
+}
+
+/// Deixa a regra das outras redes igual à lista: apaga a antiga e, havendo
+/// faixas, cria a nova. Fora do Windows não há o que fazer.
+#[cfg(windows)]
+pub fn sync_extra_firewall(port: u16, ranges: &[String]) -> Result<(), String> {
+    use std::process::Command;
+    let mut delete = Command::new("netsh");
+    delete.args(firewall_extra_delete_args());
+    crate::diag::hide_window(&mut delete);
+    let _ = delete.output();
+    if ranges.is_empty() {
+        return Ok(());
+    }
+    let mut add = Command::new("netsh");
+    add.args(firewall_extra_add_args(port, ranges));
+    crate::diag::hide_window(&mut add);
+    match add.output() {
+        Ok(o) if o.status.success() => Ok(()),
+        Ok(o) => Err(String::from_utf8_lossy(&o.stdout).trim().to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn sync_extra_firewall(_port: u16, _ranges: &[String]) -> Result<(), String> {
+    Ok(())
+}
+
 pub fn firewall_delete_args() -> Vec<String> {
     vec!["advfirewall".into(), "firewall".into(), "delete".into(), "rule".into(), format!("name={FIREWALL_RULE}")]
 }
@@ -195,6 +251,17 @@ pub async fn run_hub(cfg: Config, shutdown: impl Future<Output = ()> + Send + 's
         tracing::warn!(erro = %e, "não consegui gravar hub.json; o painel desktop vai usar a porta padrão");
     }
     tracing::info!(porta = cfg.port, dados = %cfg.data_dir.display(), endereco = %state.public_url(), "BotRoom no ar");
+
+    // O serviço confere a regra das outras redes ao subir: cobre reinstalação e troca de porta.
+    if cfg.as_service {
+        let ranges: Vec<String> = state.allowed_ranges().unwrap_or_default().into_iter().map(|r| r.cidr).collect();
+        let port = cfg.port;
+        tokio::task::spawn_blocking(move || {
+            if let Err(e) = sync_extra_firewall(port, &ranges) {
+                tracing::warn!(erro = %e, "não consegui conferir a regra de firewall das outras redes");
+            }
+        });
+    }
 
     // No boot o hub pode subir antes do Tailscale: continua perguntando, para
     // o convite passar a sair com o nome da tailnet assim que ele existir.
