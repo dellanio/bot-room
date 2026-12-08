@@ -38,6 +38,9 @@
           "SimpChinese"
         ],
         "displayLanguageSelector": true,
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "icons/installer-header.bmp",
         "installerHooks": "../../platforms/windows/hooks.nsh"
       }
     },
