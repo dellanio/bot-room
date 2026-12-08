@@ -279,6 +279,8 @@ export const ptBR: Dict = {
   inspector: {
     bots: "Bots na sala",
     antiLoop: "Proteção anti-laço",
+    expand: "Expandir",
+    collapse: "Recolher",
     chain: "Respostas encadeadas",
     botRate: "Mensagens por minuto, por bot",
     roomRate: "Mensagens por minuto, na sala",

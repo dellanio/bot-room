@@ -31,9 +31,59 @@ function show(over: Partial<Parameters<typeof Inspector>[0]> = {}) {
   return props;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+// os testes dos controles partem dos cartões abertos; os de recolher limpam a escolha
+beforeEach(() => {
+  localStorage.setItem("botroom-insp-antiloop", "on");
+  localStorage.setItem("botroom-insp-room", "on");
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  localStorage.clear();
+});
 
 describe("Inspector", () => {
+  it("anti-laço e sala começam recolhidos, e o botão à direita abre cada um", async () => {
+    localStorage.clear();
+    const user = userEvent.setup();
+    show();
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: t.settings.roomName })).toBeNull();
+    const openLoop = screen.getByRole("button", { name: `${t.inspector.expand} ${t.inspector.antiLoop}` });
+    expect(openLoop).toHaveAttribute("aria-expanded", "false");
+    await user.click(openLoop);
+    expect(screen.getByRole("slider", { name: t.inspector.chain })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: t.settings.roomName })).toBeNull();
+    await user.click(screen.getByRole("button", { name: `${t.inspector.expand} ${t.settings.room}` }));
+    expect(screen.getByRole("textbox", { name: t.settings.roomName })).toBeInTheDocument();
+  });
+
+  it("recolher fica lembrado neste navegador", async () => {
+    const user = userEvent.setup();
+    const first = render(
+      <Providers>
+        <Inspector room={room} members={[owner, grok]} highlight={null} onTogglePause={vi.fn()} onRoomSaved={vi.fn()} onInvite={vi.fn()} onError={vi.fn()} />
+      </Providers>,
+    );
+    const close = screen.getByRole("button", { name: `${t.inspector.collapse} ${t.inspector.antiLoop}` });
+    expect(close).toHaveAttribute("aria-expanded", "true");
+    await user.click(close);
+    expect(screen.queryByRole("slider")).toBeNull();
+    first.unmount();
+    show();
+    expect(screen.queryByRole("slider")).toBeNull();
+    expect(screen.getByRole("textbox", { name: t.settings.roomName })).toBeInTheDocument();
+  });
+
+  it("recolher logo depois de mexer no deslizante ainda grava o limite", async () => {
+    const s = server();
+    const user = userEvent.setup();
+    show();
+    fireEvent.change(screen.getByRole("slider", { name: t.inspector.chain }), { target: { value: "4" } });
+    await user.click(screen.getByRole("button", { name: `${t.inspector.collapse} ${t.inspector.antiLoop}` }));
+    await waitFor(() => expect(s.wrote()).toHaveLength(1));
+    expect((s.wrote()[0].body as { settings: Room["settings"] }).settings.max_chain_depth).toBe(4);
+  });
+
   it("deslizante grava o limite depois de parar e confirma", async () => {
     const s = server();
     const props = show();

@@ -280,6 +280,8 @@ export const es: Dict = {
   inspector: {
     bots: "Bots en la sala",
     antiLoop: "Protección antibucle",
+    expand: "Expandir",
+    collapse: "Contraer",
     chain: "Respuestas encadenadas",
     botRate: "Mensajes por minuto, por bot",
     roomRate: "Mensajes por minuto, en la sala",

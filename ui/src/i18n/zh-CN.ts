@@ -279,6 +279,8 @@ export const zhCN: Dict = {
   inspector: {
     bots: "房间里的机器人",
     antiLoop: "防循环保护",
+    expand: "展开",
+    collapse: "收起",
     chain: "连续回复",
     botRate: "每个机器人每分钟的消息数",
     roomRate: "房间每分钟的消息数",

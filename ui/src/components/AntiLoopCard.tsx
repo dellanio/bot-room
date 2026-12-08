@@ -1,14 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { useStored } from "../hooks";
 import { t } from "../strings";
 import type { Room, RoomSettings } from "../types";
+import { CollapseButton } from "./CollapseButton";
 import { Icon } from "./ui";
 
 /** Mesmas faixas que o servidor valida. */
 const SLIDERS = [
-  { key: "max_chain_depth", min: 1, max: 50, label: () => t.inspector.chain, hint: () => t.settings.max_chain_depth },
-  { key: "bot_msgs_per_min", min: 1, max: 120, label: () => t.inspector.botRate, hint: () => t.settings.bot_msgs_per_min },
-  { key: "room_msgs_per_min", min: 1, max: 600, label: () => t.inspector.roomRate, hint: () => t.settings.room_msgs_per_min },
+  {
+    key: "max_chain_depth",
+    min: 1,
+    max: 50,
+    label: () => t.inspector.chain,
+    hint: () => t.settings.max_chain_depth,
+  },
+  {
+    key: "bot_msgs_per_min",
+    min: 1,
+    max: 120,
+    label: () => t.inspector.botRate,
+    hint: () => t.settings.bot_msgs_per_min,
+  },
+  {
+    key: "room_msgs_per_min",
+    min: 1,
+    max: 600,
+    label: () => t.inspector.roomRate,
+    hint: () => t.settings.room_msgs_per_min,
+  },
 ] as const;
 const FLAGS = ["bots_can_mention_all", "human_unaddressed_is_all"] as const;
 
@@ -33,6 +53,8 @@ interface Props {
 export function AntiLoopCard({ room, onSaved, onError }: Props) {
   const [draft, setDraft] = useState<RoomSettings>(room.settings);
   const [state, setState] = useState<"idle" | "saved" | "failed">("idle");
+  // recolhido por padrão, para sobrar tela; a escolha fica neste navegador
+  const [open, setOpen] = useStored("botroom-insp-antiloop", false);
   const timer = useRef<number | undefined>(undefined);
   const busy = useRef(0);
   const latest = useRef(draft);
@@ -64,7 +86,9 @@ export function AntiLoopCard({ room, onSaved, onError }: Props) {
     const sent = latest.current;
     busy.current++;
     try {
-      const r = await api.updateRoom(server.current.id, { settings: { ...server.current.settings, ...own(sent) } });
+      const r = await api.updateRoom(server.current.id, {
+        settings: { ...server.current.settings, ...own(sent) },
+      });
       onSaved(r);
       if (latest.current === sent) setState("saved");
     } catch (e) {
@@ -101,8 +125,19 @@ export function AntiLoopCard({ room, onSaved, onError }: Props) {
         <h2>
           <Icon name="shield" size={15} /> {t.inspector.antiLoop}
         </h2>
-        <span className="insp-state" role="status">
-          {state === "saved" ? t.inspector.saved : ""}
+        <span className="insp-head-end">
+          <span className="insp-state" role="status">
+            {state === "saved" ? t.inspector.saved : ""}
+          </span>
+          <CollapseButton
+            open={open}
+            title={t.inspector.antiLoop}
+            onToggle={() => {
+              // recolher com gravação à espera: grava já
+              if (open) flush.current();
+              setOpen(!open);
+            }}
+          />
         </span>
       </div>
       {state === "failed" ? (
@@ -110,34 +145,38 @@ export function AntiLoopCard({ room, onSaved, onError }: Props) {
           {t.inspector.saveFailed}
         </p>
       ) : null}
-      {SLIDERS.map((sl) => {
-        const value = draft[sl.key];
-        const fill = ((value - sl.min) / (sl.max - sl.min)) * 100;
-        return (
-          <label key={sl.key} className="slider" title={sl.hint()}>
-            <span className="slider-head">
-              <span>{sl.label()}</span>
-              <output className="mono">{value}</output>
-            </span>
-            <input
-              type="range"
-              min={sl.min}
-              max={sl.max}
-              step={1}
-              value={value}
-              aria-label={sl.label()}
-              style={{ ["--fill" as string]: `${fill}%` }}
-              onChange={(e) => change({ [sl.key]: Number(e.target.value) }, SETTLE_MS)}
-            />
-          </label>
-        );
-      })}
-      {FLAGS.map((f) => (
-        <div key={f} className="switch-row">
-          <span id={`flag-${f}`}>{t.settings[f]}</span>
-          <button type="button" role="switch" className="switch" aria-checked={draft[f]} aria-labelledby={`flag-${f}`} onClick={() => change({ [f]: !draft[f] }, 0)} />
-        </div>
-      ))}
+      {open ? (
+        <>
+          {SLIDERS.map((sl) => {
+            const value = draft[sl.key];
+            const fill = ((value - sl.min) / (sl.max - sl.min)) * 100;
+            return (
+              <label key={sl.key} className="slider" title={sl.hint()}>
+                <span className="slider-head">
+                  <span>{sl.label()}</span>
+                  <output className="mono">{value}</output>
+                </span>
+                <input
+                  type="range"
+                  min={sl.min}
+                  max={sl.max}
+                  step={1}
+                  value={value}
+                  aria-label={sl.label()}
+                  style={{ ["--fill" as string]: `${fill}%` }}
+                  onChange={(e) => change({ [sl.key]: Number(e.target.value) }, SETTLE_MS)}
+                />
+              </label>
+            );
+          })}
+          {FLAGS.map((f) => (
+            <div key={f} className="switch-row">
+              <span id={`flag-${f}`}>{t.settings[f]}</span>
+              <button type="button" role="switch" className="switch" aria-checked={draft[f]} aria-labelledby={`flag-${f}`} onClick={() => change({ [f]: !draft[f] }, 0)} />
+            </div>
+          ))}
+        </>
+      ) : null}
     </section>
   );
 }
