@@ -27,6 +27,16 @@ pub fn auto_menu_label(lang: Lang) -> &'static str {
     ])
 }
 
+/// No Linux o item do menu só informa: quem atualiza é o apt ou o dnf.
+pub fn managed_updates_label(lang: Lang) -> &'static str {
+    lang.pick([
+        "Updates: through your package manager",
+        "Atualizações: pelo gerenciador de pacotes",
+        "Actualizaciones: por el gestor de paquetes",
+        "更新：通过系统的软件包管理器",
+    ])
+}
+
 /// Texto do item da bandeja: com versão nova conhecida, ele vira o atalho para instalar.
 pub fn menu_label(lang: Lang, new_version: Option<&str>) -> String {
     match new_version {
@@ -191,6 +201,16 @@ mod tests {
     fn up_to_date_message_names_the_current_version() {
         assert_eq!(up_to_date_text(Lang::PtBr, "0.2.0"), "Você já está na versão mais recente do BotRoom (0.2.0).");
         assert_eq!(up_to_date_text(Lang::En, "0.2.0"), "You already have the latest version of BotRoom (0.2.0).");
+    }
+
+    #[test]
+    fn package_manager_notice_exists_in_every_language() {
+        assert_eq!(managed_updates_label(Lang::PtBr), "Atualizações: pelo gerenciador de pacotes");
+        assert_eq!(managed_updates_label(Lang::En), "Updates: through your package manager");
+        let mut seen = std::collections::HashSet::new();
+        for lang in ALL {
+            assert!(seen.insert(managed_updates_label(lang)), "{lang:?}");
+        }
     }
 
     #[test]

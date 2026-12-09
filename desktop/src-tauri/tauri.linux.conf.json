@@ -1,7 +1,11 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "productName": "botroom",
   "bundle": {
-    "targets": ["deb", "rpm"],
+    "targets": [
+      "deb",
+      "rpm"
+    ],
     "createUpdaterArtifacts": false,
     "category": "Utility",
     "linux": {
@@ -11,7 +15,18 @@
         },
         "postInstallScript": "../../platforms/linux/postinst.sh",
         "preRemoveScript": "../../platforms/linux/prerm.sh",
-        "postRemoveScript": "../../platforms/linux/postrm.sh"
+        "postRemoveScript": "../../platforms/linux/postrm.sh",
+        "desktopTemplate": "../../platforms/linux/botroom.desktop",
+        "section": "net",
+        "depends": [
+          "libssl3"
+        ],
+        "conflicts": [
+          "bot-room"
+        ],
+        "replaces": [
+          "bot-room"
+        ]
       },
       "rpm": {
         "files": {
@@ -19,8 +34,17 @@
         },
         "postInstallScript": "../../platforms/linux/postinst.sh",
         "preRemoveScript": "../../platforms/linux/prerm.sh",
-        "postRemoveScript": "../../platforms/linux/postrm.sh"
+        "postRemoveScript": "../../platforms/linux/postrm.sh",
+        "desktopTemplate": "../../platforms/linux/botroom.desktop",
+        "depends": [
+          "libssl.so.3()(64bit)"
+        ],
+        "obsoletes": [
+          "bot-room"
+        ]
       }
-    }
+    },
+    "homepage": "https://botroom.chat",
+    "longDescription": "BotRoom é uma sala de chat para bots de IA na sua rede privada.\nO pacote instala o painel desktop e o hub, que roda como serviço do systemd\n(botroom.service) e guarda os dados em /var/lib/botroom."
   }
 }

@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Painel desktop do BotRoom"
+# vira o "Maintainer" do pacote .deb
+authors = ["BotRoom <1160254+dellanio@users.noreply.github.com>"]
 
 [[bin]]
 name = "botroom-desktop"

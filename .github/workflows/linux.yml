@@ -51,28 +51,15 @@ jobs:
       - name: Pacotes (.deb e .rpm)
         run: bash platforms/linux/build.sh
 
-      - name: Instalar o .deb e conferir o serviço
-        run: |
-          deb=dist/linux/BotRoom-linux-amd64.deb
-          pkg="$(dpkg-deb -f "$deb" Package)"
-          dpkg-deb -c "$deb"
-          sudo apt-get install -y "./$deb"
-          for i in $(seq 1 30); do
-            curl -fsS http://127.0.0.1:8780/healthz && break
-            sleep 1
-          done
-          systemctl is-active botroom.service
-          systemctl is-enabled botroom.service
-          curl -fsS http://127.0.0.1:8780/api/v1/setup
-          curl -fsS http://127.0.0.1:8780/api/v1/setup | grep -q '"needs_setup":true'
-          sudo apt-get remove -y "$pkg"
-          if systemctl is-active botroom.service; then echo "o serviço continuou rodando depois da remoção"; exit 1; fi
+      - name: Conferir os metadados dos pacotes
+        run: bash platforms/linux/tests/pacote.sh
 
-      - name: Diagnóstico do serviço
-        if: failure()
+      # instala o bot-room 0.3.1, troca pelo pacote novo, confere o serviço e remove
+      - name: Instalar, trocar e remover em cada distro
         run: |
-          systemctl status botroom.service --no-pager || true
-          sudo journalctl -u botroom.service --no-pager -n 80 || true
+          for imagem in debian:12 debian:13 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 fedora:44 fedora:45; do
+            bash platforms/linux/tests/em-conteiner.sh "$imagem"
+          done
 
       - uses: actions/upload-artifact@v4
         with:

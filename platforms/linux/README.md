@@ -29,7 +29,7 @@ sudo systemctl restart botroom  # reiniciar
 
 O pacote não mexe no firewall. O hub escuta na porta 8780 e ele mesmo recusa quem não vem do Tailscale ou das redes que o dono permitiu no painel; se a máquina tem firewall ligado, libere a porta para essas redes.
 
-Remover o pacote (`sudo apt remove bot-room`) para e desliga o serviço e mantém os dados. Para apagar também a sala: `sudo rm -rf /var/lib/botroom /var/lib/private/botroom`.
+Remover o pacote (`sudo apt remove botroom`) para e desliga o serviço e mantém os dados. Para apagar também a sala: `sudo rm -rf /var/lib/botroom /var/lib/private/botroom`.
 
 ## Atualizações
 
