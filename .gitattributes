@@ -1,3 +1,9 @@
+# O convite dos bots (src/invite/*.txt) e os textos de várias linhas do código entram
+# no programa com o fim de linha do arquivo: com LF em toda máquina, o programa sai igual no
+# Windows e no Linux.
+*.rs text eol=lf
+*.txt text eol=lf
+
 # Arquivos que rodam no Linux precisam de fim de linha LF em qualquer máquina.
 *.sh text eol=lf
 *.service text eol=lf
