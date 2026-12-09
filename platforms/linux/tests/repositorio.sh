@@ -25,7 +25,9 @@ docker network create "$id" >/dev/null
 # o servidor entrega a pasta /atual, um link que aponta para v1 e depois para v2
 docker run -d --name "$id-repo" --network "$id" --network-alias repo -v "$(caminho "$sites"):/sites:ro" \
     python:3-alpine sh -c "ln -s /sites/v1 /atual && cd / && exec python -m http.server 8000 --directory /atual" >/dev/null
-docker run -d -t --name "$id-so" --network "$id" --privileged -e container=docker -v "$(caminho "$aqui"):/testes:ro" \
+# o nome "repo" vai pelo /etc/hosts: com o systemd-resolved no ar, o contêiner deixa de usar o DNS do docker
+ip_repo="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id-repo")"
+docker run -d -t --name "$id-so" --network "$id" --add-host "repo:$ip_repo" --privileged -e container=docker -v "$(caminho "$aqui"):/testes:ro" \
     "$imagem" sh -c "$prepara && exec /sbin/init" >/dev/null
 for _ in $(seq 1 180); do
     estado="$(docker exec "$id-so" systemctl is-system-running 2>/dev/null || true)"
