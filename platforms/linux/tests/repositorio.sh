@@ -28,12 +28,17 @@ docker run -d --name "$id-repo" --network "$id" --network-alias repo -v "$(camin
 # o nome "repo" vai pelo /etc/hosts: com o systemd-resolved no ar, o contêiner deixa de usar o DNS do docker
 ip_repo="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id-repo")"
 docker run -d -t --name "$id-so" --network "$id" --add-host "repo:$ip_repo" --privileged -e container=docker -v "$(caminho "$aqui"):/testes:ro" \
-    "$imagem" sh -c "$prepara && exec /sbin/init" >/dev/null
+    "$imagem" sh -c "for n in 1 2 3 4 5; do if $prepara; then exec /sbin/init; fi; echo preparo falhou, tentativa \$n; sleep 20; done; exit 1" >/dev/null
 for _ in $(seq 1 180); do
     estado="$(docker exec "$id-so" systemctl is-system-running 2>/dev/null || true)"
     case "$estado" in running | degraded) break ;; esac
     sleep 2
 done
+if [ "$(docker inspect -f '{{.State.Running}}' "$id-so" 2>/dev/null)" != "true" ]; then
+    echo "FALHA: o contêiner de $imagem não ficou no ar"
+    docker logs --tail 40 "$id-so" 2>&1 || true
+    exit 1
+fi
 
 docker exec "$id-so" bash /testes/ciclo-repo.sh instalar http://repo:8000 "$atual"
 docker exec "$id-repo" ln -sfn /sites/v2 /atual

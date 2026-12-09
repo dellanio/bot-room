@@ -26,12 +26,17 @@ curl -fsSL -o "$(caminho "$antigos")/$arquivo" "$base/$arquivo"
 echo "==> $imagem"
 docker run -d -t --name "$nome" --privileged -e container=docker \
     -v "$(caminho "$novos"):/novos:ro" -v "$(caminho "$antigos"):/antigos:ro" -v "$(caminho "$aqui"):/testes:ro" \
-    "$imagem" sh -c "$prepara && exec /sbin/init" >/dev/null
+    "$imagem" sh -c "for n in 1 2 3 4 5; do if $prepara; then exec /sbin/init; fi; echo preparo falhou, tentativa \$n; sleep 20; done; exit 1" >/dev/null
 
 for _ in $(seq 1 180); do
     estado="$(docker exec "$nome" systemctl is-system-running 2>/dev/null || true)"
     case "$estado" in running | degraded) break ;; esac
     sleep 2
 done
+if [ "$(docker inspect -f '{{.State.Running}}' "$nome" 2>/dev/null)" != "true" ]; then
+    echo "FALHA: o contêiner de $imagem não ficou no ar"
+    docker logs --tail 40 "$nome" 2>&1 || true
+    exit 1
+fi
 echo "systemd: ${estado:-não subiu}"
 docker exec "$nome" bash /testes/ciclo.sh "/novos/$arquivo" "/antigos/$arquivo"
