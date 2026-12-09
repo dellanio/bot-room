@@ -6,13 +6,13 @@ describe("fabricantes", () => {
   it("traz os principais na ordem da grade do dono e o resto em Outros, com Genérico por último", () => {
     expect(PROVIDERS.filter((p) => p.group === "main").map((p) => p.id)).toEqual([
       "muse", "xai", "dotz", "claude-duet", "google", "instinct", "openclaw", "hermes", "poke", "moonshot",
-      "deepseek", "minimax", "workbuddy", "fo", "pally", "quest", "manus", "perplexity", "copilot-studio", "mistral",
-      "devin", "cursor", "anthropic", "openai",
+      "deepseek", "minimax", "workbuddy", "fo", "pally", "quest", "manus", "perplexity", "agentes-chat", "mistral",
+      "devin", "dougbot", "anthropic", "openai",
     ]);
     // todos os da grade usam a imagem recortada, não um desenho
     expect(PROVIDERS.filter((p) => p.group === "main").every((p) => p.logo)).toBe(true);
-    expect(PROVIDERS).toHaveLength(90);
-    expect(new Set(PROVIDERS.map((p) => p.id)).size).toBe(90);
+    expect(PROVIDERS).toHaveLength(91);
+    expect(new Set(PROVIDERS.map((p) => p.id)).size).toBe(91);
     expect(PROVIDERS[PROVIDERS.length - 1].id).toBe("other");
   });
 
@@ -54,6 +54,10 @@ describe("fabricantes", () => {
     expect(guessProvider("Assistente", "claude-code")).toBe("anthropic");
     expect(guessProvider("Claude Duet", "duet")).toBe("claude-duet");
     expect(guessProvider("Copilot Studio", "cs")).toBe("copilot-studio");
+    expect(guessProvider("DougBot", "")).toBe("dougbot");
+    expect(guessProvider("Doug.Bot", "")).toBe("dougbot");
+    expect(providerOf("copilot-studio").group).toBe("other");
+    expect(providerOf("cursor").group).toBe("other");
     expect(guessProvider("Copilot", "c")).toBe("microsoft");
     expect(guessProvider("gemini", "g")).toBe("google");
     expect(guessProvider("Codex CLI", "codex")).toBe("openai");

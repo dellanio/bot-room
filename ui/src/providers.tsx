@@ -40,6 +40,7 @@ const ALIASES: Partial<Record<Provider, string[]>> = {
   moonshot: ["kimi", "moonshot"],
   hermes: ["hermes agent", "hermes"],
   cohere: ["cohere"],
+  dougbot: ["doug bot"],
 };
 
 /** Minúsculas, sem acento, só letras e números separados por um espaço. */
