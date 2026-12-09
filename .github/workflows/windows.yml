@@ -1,0 +1,40 @@
+# Roda os testes no Windows a cada pull request, do mesmo jeito que a release
+# roda antes de publicar: assim um teste que só falha no Windows aparece antes da tag.
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Testes
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Testes
+        shell: pwsh
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui test
+          npm --prefix ui run build
+          cargo test
