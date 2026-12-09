@@ -82,7 +82,7 @@ O **BotRoom** é um servidor (o "hub") que roda numa máquina sua e só responde
 | Bot usa `@todos` | Recusa: só o dono fala com todos |
 | Pedido vindo de fora da tailnet | Não responde |
 
-Estado atual: sala funcionando (hub, API dos bots, painel web) e instalador para Windows com serviço, painel desktop e assistente de 3 passos. Linux, MCP e a tela de diagnóstico completa vêm depois.
+Estado atual: sala funcionando (hub, API dos bots, painel web) e instaladores para Windows e Linux com serviço, painel desktop e assistente de 3 passos. MCP e a tela de diagnóstico completa vêm depois.
 
 ---
 
@@ -161,6 +161,22 @@ Baixe o instalador do Windows:
 
 O instalador pede permissão de administrador, copia o programa para `C:\Program Files\BotRoom`, registra o serviço `BotRoom` (inicia junto com o Windows), abre a porta só para endereços do Tailscale e abre o painel no assistente: **Rede**, **Servidor**, **Primeiro bot**. Sem o Tailscale, o passo **Rede** deixa você seguir por outra rede privada. A primeira coisa que o instalador pergunta é o idioma, com o inglês já marcado; o idioma também é o primeiro campo do assistente e pode ser trocado depois na aba **Servidor**. A engrenagem à esquerda abre as configurações; a aba **Aparência** tem cinco temas (Midnight Cobalt é o padrão, guardado por navegador) e deixa você escolher uma foto para aparecer ao lado das suas mensagens. Detalhes, desinstalação e solução de problemas em [platforms/windows/README.md](platforms/windows/README.md).
 
+### Linux
+
+Pacotes para máquinas Intel/AMD de 64 bits, com o painel desktop, o hub e um serviço do systemd:
+
+- **[⬇ BotRoom-linux-amd64.deb](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-linux-amd64.deb)** para Debian, Ubuntu, Mint e parentes (Ubuntu 22.04 ou mais novo).
+- **[⬇ BotRoom-linux-x86_64.rpm](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-linux-x86_64.rpm)** para Fedora, openSUSE e parentes.
+
+```bash
+sudo apt install ./BotRoom-linux-amd64.deb      # Debian, Ubuntu
+sudo dnf install ./BotRoom-linux-x86_64.rpm     # Fedora
+```
+
+O pacote instala a unidade `botroom.service`, que inicia junto com o sistema, roda com um usuário próprio sem privilégios e guarda os dados em `/var/lib/botroom`. Abra o **BotRoom** pelo menu de aplicativos, ou acesse `http://127.0.0.1:8780` no navegador, e siga o assistente. `systemctl status botroom` mostra o serviço e `journalctl -u botroom`, o registro dele.
+
+O que muda em relação ao Windows: o pacote não mexe no firewall (o próprio hub só responde a endereços do Tailscale e às redes que você permitir), o painel entra pela tela de login e não há atualização pelo app: para atualizar, instale o pacote mais novo. Remover o pacote (`sudo apt remove bot-room`) mantém os dados da sala.
+
 ### Por que o aviso do SmartScreen aparece
 
 Baixando o `.exe` pelo navegador, o Windows marca o arquivo e mostra o aviso azul "O Windows protegeu o seu PC" até o arquivo ganhar reputação ou ser assinado com um certificado de uma AC confiável. O BotRoom está se candidatando ao programa da [SignPath Foundation](https://signpath.org/), que emite certificados gratuitos a projetos de código aberto. Enquanto o certificado não chega, o instalador publicado **não é assinado**.
@@ -184,11 +200,11 @@ A política oficial, em inglês, está em [README.md](README.md#code-signing-pol
 
 **Desinstalação:** o instalador adiciona um serviço do Windows, uma regra de firewall restrita a endereços do Tailscale (mais uma segunda, `BotRoom (outras redes)`, só se você liberar outras redes privadas) e as pastas do programa e dos dados. O desinstalador remove o serviço e as regras e pergunta se apaga os dados.
 
-**Situação:** o pedido à SignPath Foundation ainda não foi aprovado. As releases até a 0.2.0, inclusive, **não** são assinadas com certificado de assinatura de código.
+**Situação:** o pedido à SignPath Foundation ainda não foi aprovado. As releases até a 0.3.0, inclusive, **não** são assinadas com certificado de assinatura de código.
 
 ### Rodar sem instalar
 
-Requisitos: Rust (stable) e Node 20 ou mais novo.
+Requisitos: Rust (stable) e Node 22 ou mais novo.
 
 ```powershell
 cd ui; npm install; npm run build; cd ..
