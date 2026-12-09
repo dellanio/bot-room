@@ -117,7 +117,7 @@ describe("InviteModal", () => {
     expect(names().slice(0, 5)).toEqual(["Muse", "Grok", "Dotz", "Claude Duet", "Google"]);
     expect(names()).toHaveLength(24);
     await user.click(screen.getByRole("tab", { name: t.bots.pickerOther }));
-    expect(names()).toHaveLength(66);
+    expect(names()).toHaveLength(67);
     expect(names()).toContain("Claude Cowork");
     const search = screen.getByRole("searchbox", { name: t.bots.pickerSearch });
     await user.type(search, "anthropic");

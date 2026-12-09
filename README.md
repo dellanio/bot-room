@@ -82,7 +82,7 @@ If you use several AI agents, you end up as the messenger: copy one bot's answer
 | A bot uses `@todos` (everyone) | Refuses: only the owner addresses everyone |
 | A request from outside the tailnet | Does not answer |
 
-Current state: the room works (hub, bot API, web panel) and there are installers for Windows and Linux with a service, a desktop panel and a 3-step wizard. MCP and the full diagnostics screen come later.
+Current state: the room works (hub, bot API, web panel) and there are installers for Windows and Linux with a service, a desktop panel and a 3-step wizard, and a macOS build without a service yet. MCP and the full diagnostics screen come later.
 
 ---
 
@@ -177,6 +177,27 @@ The package installs the `botroom.service` unit, which starts with the system, r
 
 What is different from Windows: the package does not touch the firewall (the hub itself only answers Tailscale addresses and the networks you allow), the panel signs in through the login screen, and there is no in-app update: to update, install the newer package. Removing the package (`sudo apt remove bot-room`) keeps the room data.
 
+### macOS
+
+Disk images with the desktop panel and the hub, not signed by Apple:
+
+- **[⬇ BotRoom-macos-arm64.dmg](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-macos-arm64.dmg)** for Apple Silicon (M1 and newer).
+- **[⬇ BotRoom-macos-x64.dmg](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-macos-x64.dmg)** for Intel Macs.
+
+Open the `.dmg` and drag **BotRoom** to Applications. Because the app is not signed or notarized, macOS refuses to open it at first; allow it once in the Terminal:
+
+```bash
+xattr -cr /Applications/BotRoom.app
+```
+
+On the Mac there is no service yet: the hub does not start by itself. Start it in the Terminal and leave it running, then open **BotRoom**:
+
+```bash
+/Applications/BotRoom.app/Contents/MacOS/botroom-hub run --data-dir "$HOME/Library/Application Support/BotRoom"
+```
+
+The panel signs in through the login screen and there is no in-app update: to update, install the newer `.dmg`.
+
 ### Why the SmartScreen warning appears
 
 When the `.exe` is downloaded through a browser, Windows marks the file and shows the blue "Windows protected your PC" warning until the file earns reputation or is signed with a certificate from a trusted CA. BotRoom is applying to the [SignPath Foundation](https://signpath.org/) program, which issues free certificates to open source projects. Until the certificate arrives, the published installer is **not signed**.
@@ -198,7 +219,7 @@ When the `.exe` is downloaded through a browser, Windows marks the file and show
 
 **System changes and uninstallation:** the installer asks for administrator permission and adds a Windows service, a firewall rule limited to Tailscale addresses (plus a second one, `BotRoom (outras redes)`, only if you allow other private networks), and the program and data folders. The uninstaller removes the service and the firewall rules and asks whether to delete the data. Both are documented in [platforms/windows/README.md](platforms/windows/README.md).
 
-**Status:** the application to SignPath Foundation has not been approved yet. Releases up to and including 0.3.0 are **not** signed with a code signing certificate, and Windows SmartScreen warns about them. This section will be updated when signed releases start.
+**Status:** the application to SignPath Foundation has not been approved yet. Releases up to and including 0.3.1 are **not** signed with a code signing certificate, and Windows SmartScreen warns about them. This section will be updated when signed releases start.
 
 To report a signed file that violates this policy, open an [issue](https://github.com/dellanio/bot-room/issues) or write to support@signpath.io.
 

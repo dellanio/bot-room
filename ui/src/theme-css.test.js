@@ -35,6 +35,13 @@ it("sem escolha, o painel usa o Midnight Cobalt", () => {
   expect(themes).toMatch(/:root,\s*\[data-theme="midnight-cobalt"\]/);
 });
 
+it("a grade de tipos de bot segura os rádios escondidos dentro da própria rolagem", () => {
+  // o rádio escondido é absoluto: sem um ancestral posicionado ele escapa da grade
+  // que rola e estica a rolagem do diálogo inteiro
+  const dialogs = readFileSync(join(styles, "dialogs.css"), "utf8");
+  expect(dialogs).toMatch(/\.maker-option \{[^}]*position: relative;/);
+});
+
 it("só o tema claro declara esquema de cores claro", () => {
   expect(block("porcelain-glass")).toMatch(/color-scheme:\s*light/);
   for (const id of ["obsidian-amber", "obsidian-violet", "graphite-moss", "midnight-cobalt"]) expect(block(id)).not.toMatch(/color-scheme:\s*light/);

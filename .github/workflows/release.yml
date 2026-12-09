@@ -1,4 +1,4 @@
-# Gera o instalador do Windows e os pacotes do Linux e publica a release quando uma tag vX.Y.Z é enviada.
+# Gera o instalador do Windows, os pacotes do Linux e os .dmg do macOS e publica a release quando uma tag vX.Y.Z é enviada.
 # O painel instalado procura atualizações em releases/latest/download/latest.json.
 name: Release
 
@@ -100,3 +100,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.ref_name }}" dist/linux/BotRoom-linux-amd64.deb dist/linux/BotRoom-linux-x86_64.rpm --clobber
+
+  # Os .dmg do macOS também entram na release criada pelo job do Windows.
+  macos:
+    needs: windows
+    runs-on: macos-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-apple-darwin, x86_64-apple-darwin]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      - name: Hub e painel desktop (.dmg)
+        run: bash platforms/macos/build.sh ${{ matrix.target }}
+
+      - name: Enviar para a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist/macos/*.dmg --clobber

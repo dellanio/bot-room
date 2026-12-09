@@ -114,6 +114,7 @@ providers! {
     CopilotStudio => "copilot-studio", "Microsoft";
     Cursor => "cursor", "Cursor";
     Devin => "devin", "Devin";
+    Dougbot => "dougbot", "DougBot";
     Fo => "fo", "Fo";
     Instinct => "instinct", "Instinct";
     Minimax => "minimax", "MiniMax";

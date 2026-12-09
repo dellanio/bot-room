@@ -415,7 +415,9 @@ fn bot_provider_is_stored_and_editable() {
     assert_eq!(Provider::parse("OpenAI"), None);
     assert_eq!(serde_json::to_string(&Provider::Xai).unwrap(), "\"xai\"");
     assert_eq!(Provider::Xai.label(), "xAI");
-    assert_eq!(Provider::ALL.len(), 90);
+    assert_eq!(Provider::ALL.len(), 91);
+    assert_eq!(Provider::parse("dougbot"), Some(Provider::Dougbot));
+    assert_eq!(Provider::Dougbot.label(), "DougBot");
     assert_eq!(Provider::parse("cursor"), Some(Provider::Cursor));
     assert_eq!(Provider::CopilotStudio.label(), "Microsoft");
     assert_eq!(Provider::ALL.last(), Some(&Provider::Other));
