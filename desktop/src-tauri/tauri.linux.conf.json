@@ -3,7 +3,7 @@
   "bundle": {
     "targets": ["deb", "rpm"],
     "createUpdaterArtifacts": false,
-    "category": "Network",
+    "category": "Utility",
     "linux": {
       "deb": {
         "files": {
