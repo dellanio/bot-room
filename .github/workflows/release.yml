@@ -1,4 +1,4 @@
-# Gera o instalador do Windows e publica a release quando uma tag vX.Y.Z é enviada.
+# Gera o instalador do Windows e os pacotes do Linux e publica a release quando uma tag vX.Y.Z é enviada.
 # O painel instalado procura atualizações em releases/latest/download/latest.json.
 name: Release
 
@@ -39,7 +39,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -71,3 +71,32 @@ jobs:
           $files = @("dist\windows\BotRoom-Setup.exe")
           if (Test-Path "dist\windows\latest.json") { $files += "dist\windows\latest.json" }
           gh release create "${{ github.ref_name }}" $files --title "BotRoom ${{ steps.meta.outputs.version }}" --notes-file release-body.md --verify-tag
+
+  # Os pacotes do Linux entram na release que o job do Windows acabou de criar.
+  linux:
+    needs: windows
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Bibliotecas do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev build-essential pkg-config file rpm
+
+      - name: Pacotes (.deb e .rpm)
+        run: bash platforms/linux/build.sh
+
+      - name: Enviar para a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" dist/linux/BotRoom-linux-amd64.deb dist/linux/BotRoom-linux-x86_64.rpm --clobber

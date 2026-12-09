@@ -15,8 +15,12 @@ pub fn data_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("BOTROOM_DATA_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
-    let base = std::env::var_os("ProgramData").unwrap_or_else(|| "C:\\ProgramData".into());
-    PathBuf::from(base).join("BotRoom")
+    if cfg!(windows) {
+        let base = std::env::var_os("ProgramData").unwrap_or_else(|| "C:\\ProgramData".into());
+        PathBuf::from(base).join("BotRoom")
+    } else {
+        PathBuf::from("/var/lib/botroom")
+    }
 }
 
 /// Porta do hub, lida de `hub.json`. Sem arquivo ou com arquivo inválido, a padrão.
@@ -192,6 +196,18 @@ mod tests {
             std::fs::write(dir.path().join("panel.secret"), s).unwrap();
         }
         dir
+    }
+
+    #[test]
+    fn data_dir_is_where_the_service_keeps_its_files() {
+        if std::env::var_os("BOTROOM_DATA_DIR").is_some() {
+            return; // em desenvolvimento a pasta vem da variável
+        }
+        if cfg!(windows) {
+            assert!(data_dir().ends_with("BotRoom"));
+        } else {
+            assert_eq!(data_dir(), PathBuf::from("/var/lib/botroom"));
+        }
     }
 
     #[test]
