@@ -21,7 +21,7 @@ jobs:
     name: x86_64
     # a versão mais antiga ainda oferecida: o pacote roda nela e nas mais novas
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -59,6 +59,23 @@ jobs:
         run: |
           for imagem in debian:12 debian:13 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 fedora:44 fedora:45; do
             bash platforms/linux/tests/em-conteiner.sh "$imagem"
+          done
+
+      # O mesmo painel empacotado como versão 99.0.0, só para ensaiar a atualização.
+      - name: Pacotes da versão seguinte
+        run: |
+          (cd desktop && npx tauri build --config '{"version":"99.0.0"}')
+          mkdir -p "$RUNNER_TEMP/seguinte"
+          cp target/release/bundle/deb/*99.0.0*.deb target/release/bundle/rpm/*99.0.0*.rpm "$RUNNER_TEMP/seguinte/"
+
+      # adiciona o repositório, instala, atualiza para a 99.0.0 e remove, pelo apt e pelo dnf
+      - name: Repositório de teste em cada distro
+        run: |
+          sudo apt-get install -y gnupg apt-utils createrepo-c
+          versao="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          bash platforms/linux/tests/montar-teste.sh dist/linux "$RUNNER_TEMP/seguinte" "$RUNNER_TEMP/sites" http://repo:8000
+          for imagem in debian:12 debian:13 ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 fedora:44 fedora:45; do
+            bash platforms/linux/tests/repositorio.sh "$imagem" "$RUNNER_TEMP/sites" "$versao" 99.0.0
           done
 
       - uses: actions/upload-artifact@v4

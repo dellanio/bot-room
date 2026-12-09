@@ -1,0 +1,69 @@
+# Monta os repositórios de APT e de RPM com os pacotes das últimas releases e os
+# publica no GitHub Pages (pkg.botroom.chat). Não compila nada: só baixa os
+# pacotes prontos, gera os índices e assina. O release.yml dispara este fluxo
+# depois de enviar os pacotes; também dá para rodá-lo à mão.
+name: Pacotes Linux
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pacotes
+  cancel-in-progress: false
+
+jobs:
+  montar:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    # os segredos da chave ficam neste ambiente
+    environment: pacotes
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ferramentas
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gnupg apt-utils rpm createrepo-c
+
+      - name: Importar a chave de assinatura
+        env:
+          CHAVE: ${{ secrets.BOTROOM_GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$CHAVE" ]; then echo "::error::Falta o segredo BOTROOM_GPG_PRIVATE_KEY no ambiente pacotes."; exit 1; fi
+          printf '%s' "$CHAVE" | gpg --batch --quiet --import
+          echo "BOTROOM_GPG_KEY=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')" >> "$GITHUB_ENV"
+
+      - name: Baixar os pacotes das últimas releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash platforms/linux/repo/baixar.sh "$RUNNER_TEMP/pacotes" 3
+
+      - name: Montar e assinar os repositórios
+        env:
+          BOTROOM_GPG_PASSPHRASE: ${{ secrets.BOTROOM_GPG_PASSPHRASE }}
+        run: bash platforms/linux/repo/montar.sh "$RUNNER_TEMP/pacotes" "$RUNNER_TEMP/site"
+
+      - name: Apagar a chave da máquina
+        if: always()
+        run: rm -rf ~/.gnupg
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
+  publicar:
+    needs: montar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4
