@@ -21,7 +21,7 @@ cargo build -p botroom-hub --release
 
 # o empacotador procura o hub com o sufixo do alvo e o instala como /usr/bin/botroom-hub
 mkdir -p desktop/src-tauri/binaries
-cp target/release/botroom-hub "desktop/src-tauri/binaries/botroom-hub-$target"
+install -m 755 target/release/botroom-hub "desktop/src-tauri/binaries/botroom-hub-$target"
 
 echo "==> Painel desktop e pacotes"
 (cd desktop && npm ci --no-audit --no-fund && npx tauri build)
