@@ -5,7 +5,7 @@ members = ["crates/botroom-core", "crates/botroom-hub", "desktop/src-tauri"]
 default-members = ["crates/botroom-core", "crates/botroom-hub"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 license = "MIT"
 

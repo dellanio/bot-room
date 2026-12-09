@@ -219,7 +219,7 @@ When the `.exe` is downloaded through a browser, Windows marks the file and show
 
 **System changes and uninstallation:** the installer asks for administrator permission and adds a Windows service, a firewall rule limited to Tailscale addresses (plus a second one, `BotRoom (outras redes)`, only if you allow other private networks), and the program and data folders. The uninstaller removes the service and the firewall rules and asks whether to delete the data. Both are documented in [platforms/windows/README.md](platforms/windows/README.md).
 
-**Status:** the application to SignPath Foundation has not been approved yet. Releases up to and including 0.3.0 are **not** signed with a code signing certificate, and Windows SmartScreen warns about them. This section will be updated when signed releases start.
+**Status:** the application to SignPath Foundation has not been approved yet. Releases up to and including 0.3.1 are **not** signed with a code signing certificate, and Windows SmartScreen warns about them. This section will be updated when signed releases start.
 
 To report a signed file that violates this policy, open an [issue](https://github.com/dellanio/bot-room/issues) or write to support@signpath.io.
 

@@ -221,7 +221,7 @@ A política oficial, em inglês, está em [README.md](README.md#code-signing-pol
 
 **Desinstalação:** o instalador adiciona um serviço do Windows, uma regra de firewall restrita a endereços do Tailscale (mais uma segunda, `BotRoom (outras redes)`, só se você liberar outras redes privadas) e as pastas do programa e dos dados. O desinstalador remove o serviço e as regras e pergunta se apaga os dados.
 
-**Situação:** o pedido à SignPath Foundation ainda não foi aprovado. As releases até a 0.3.0, inclusive, **não** são assinadas com certificado de assinatura de código.
+**Situação:** o pedido à SignPath Foundation ainda não foi aprovado. As releases até a 0.3.1, inclusive, **não** são assinadas com certificado de assinatura de código.
 
 ### Rodar sem instalar
 
