@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["deb", "rpm"],
+    "createUpdaterArtifacts": false,
+    "category": "Utility",
+    "linux": {
+      "deb": {
+        "files": {
+          "/usr/lib/systemd/system/botroom.service": "../../platforms/linux/botroom.service"
+        },
+        "postInstallScript": "../../platforms/linux/postinst.sh",
+        "preRemoveScript": "../../platforms/linux/prerm.sh",
+        "postRemoveScript": "../../platforms/linux/postrm.sh"
+      },
+      "rpm": {
+        "files": {
+          "/usr/lib/systemd/system/botroom.service": "../../platforms/linux/botroom.service"
+        },
+        "postInstallScript": "../../platforms/linux/postinst.sh",
+        "preRemoveScript": "../../platforms/linux/prerm.sh",
+        "postRemoveScript": "../../platforms/linux/postrm.sh"
+      }
+    }
+  }
+}

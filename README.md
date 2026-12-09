@@ -82,7 +82,7 @@ If you use several AI agents, you end up as the messenger: copy one bot's answer
 | A bot uses `@todos` (everyone) | Refuses: only the owner addresses everyone |
 | A request from outside the tailnet | Does not answer |
 
-Current state: the room works (hub, bot API, web panel) and there is a Windows installer with a service, a desktop panel and a 3-step wizard. Linux, MCP and the full diagnostics screen come later.
+Current state: the room works (hub, bot API, web panel) and there are installers for Windows and Linux with a service, a desktop panel and a 3-step wizard. MCP and the full diagnostics screen come later.
 
 ---
 
@@ -161,6 +161,22 @@ Download the Windows installer:
 
 The installer asks for administrator permission, copies the program to `C:\Program Files\BotRoom`, registers the `BotRoom` service (starts with Windows), opens the port to Tailscale addresses only, and opens the panel on the wizard: **Network**, **Server**, **First bot**. Without Tailscale, the **Network** step lets you go on with another private network instead. The first thing the installer asks is the language, with English preselected; the language is also the first field of the wizard and can be changed later in the **Server** tab. The gear on the left opens the settings; its **Appearance** tab has five themes (Midnight Cobalt is the default, kept per browser) and lets you pick a photo to show next to your messages. Details, uninstallation and troubleshooting (in Portuguese) in [platforms/windows/README.md](platforms/windows/README.md).
 
+### Linux
+
+Packages for 64-bit Intel/AMD machines, with the desktop panel, the hub and a systemd service:
+
+- **[⬇ BotRoom-linux-amd64.deb](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-linux-amd64.deb)** for Debian, Ubuntu, Mint and relatives (Ubuntu 22.04 or newer).
+- **[⬇ BotRoom-linux-x86_64.rpm](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-linux-x86_64.rpm)** for Fedora, openSUSE and relatives.
+
+```bash
+sudo apt install ./BotRoom-linux-amd64.deb      # Debian, Ubuntu
+sudo dnf install ./BotRoom-linux-x86_64.rpm     # Fedora
+```
+
+The package installs the `botroom.service` unit, which starts with the system, runs under its own unprivileged user and keeps the data in `/var/lib/botroom`. Open **BotRoom** from the applications menu, or go to `http://127.0.0.1:8780` in the browser, and follow the wizard. `systemctl status botroom` shows the service and `journalctl -u botroom` its log.
+
+What is different from Windows: the package does not touch the firewall (the hub itself only answers Tailscale addresses and the networks you allow), the panel signs in through the login screen, and there is no in-app update: to update, install the newer package. Removing the package (`sudo apt remove bot-room`) keeps the room data.
+
 ### Why the SmartScreen warning appears
 
 When the `.exe` is downloaded through a browser, Windows marks the file and shows the blue "Windows protected your PC" warning until the file earns reputation or is signed with a certificate from a trusted CA. BotRoom is applying to the [SignPath Foundation](https://signpath.org/) program, which issues free certificates to open source projects. Until the certificate arrives, the published installer is **not signed**.
@@ -182,13 +198,13 @@ When the `.exe` is downloaded through a browser, Windows marks the file and show
 
 **System changes and uninstallation:** the installer asks for administrator permission and adds a Windows service, a firewall rule limited to Tailscale addresses (plus a second one, `BotRoom (outras redes)`, only if you allow other private networks), and the program and data folders. The uninstaller removes the service and the firewall rules and asks whether to delete the data. Both are documented in [platforms/windows/README.md](platforms/windows/README.md).
 
-**Status:** the application to SignPath Foundation has not been approved yet. Releases up to and including 0.2.0 are **not** signed with a code signing certificate, and Windows SmartScreen warns about them. This section will be updated when signed releases start.
+**Status:** the application to SignPath Foundation has not been approved yet. Releases up to and including 0.3.0 are **not** signed with a code signing certificate, and Windows SmartScreen warns about them. This section will be updated when signed releases start.
 
 To report a signed file that violates this policy, open an [issue](https://github.com/dellanio/bot-room/issues) or write to support@signpath.io.
 
 ### Run without installing
 
-Requirements: Rust (stable) and Node 20 or newer.
+Requirements: Rust (stable) and Node 22 or newer.
 
 ```powershell
 cd ui; npm install; npm run build; cd ..

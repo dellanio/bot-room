@@ -1,0 +1,21 @@
+[Unit]
+Description=BotRoom hub (chat room for bots on your private network)
+Documentation=https://github.com/dellanio/bot-room
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/botroom-hub run --as-service --data-dir /var/lib/botroom
+# Usuário próprio, sem senha nem pasta pessoal, criado pelo systemd; os dados
+# ficam em /var/lib/botroom e só ele os lê.
+DynamicUser=yes
+StateDirectory=botroom
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

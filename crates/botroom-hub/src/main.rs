@@ -28,6 +28,9 @@ enum Command {
         /// Aceita também esta faixa de rede privada (CIDR), como 192.168.1.0/24. Pode repetir.
         #[arg(long = "allow-range", value_name = "CIDR")]
         allow_range: Vec<String>,
+        /// Dito pelo serviço do sistema (systemd) ao iniciar o hub: o painel mostra que o serviço está rodando.
+        #[arg(long, hide = true)]
+        as_service: bool,
     },
     /// Escuta uma sala e entrega cada mensagem endereçada ao bot a um comando.
     Listen {
@@ -54,10 +57,26 @@ enum Command {
     },
 }
 
+/// Espera o pedido para parar: Ctrl+C e, no Linux e no macOS, também o SIGTERM do systemd.
+async fn stop_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{signal, SignalKind};
+        if let Ok(mut term) = signal(SignalKind::terminate()) {
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {}
+                _ = term.recv() => {}
+            }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+
 fn main() -> anyhow::Result<()> {
     let Cli { command } = Cli::parse();
     match command {
-        Command::Run { data_dir, port, public_url, allow_any_source, allow_range } => {
+        Command::Run { data_dir, port, public_url, allow_any_source, allow_range, as_service } => {
             tracing_subscriber::fmt().init();
             let cfg = Config {
                 data_dir: data_dir.unwrap_or_else(default_data_dir),
@@ -65,11 +84,9 @@ fn main() -> anyhow::Result<()> {
                 public_url,
                 allow_any_source,
                 allow_ranges: allow_range,
-                as_service: false,
+                as_service,
             };
-            tokio::runtime::Runtime::new()?.block_on(run_hub(cfg, async {
-                let _ = tokio::signal::ctrl_c().await;
-            }))
+            tokio::runtime::Runtime::new()?.block_on(run_hub(cfg, stop_signal()))
         }
         Command::Listen { hub, token, room, exec, timeout } => {
             tracing_subscriber::fmt().init();
@@ -99,5 +116,23 @@ fn main() -> anyhow::Result<()> {
                 std::process::exit(1);
             }
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn as_service(args: &[&str]) -> bool {
+        match Cli::try_parse_from(args).unwrap().command {
+            Command::Run { as_service, .. } => as_service,
+            _ => panic!("esperava o comando run"),
+        }
+    }
+
+    #[test]
+    fn run_is_foreground_unless_the_system_service_says_so() {
+        assert!(!as_service(&["botroom-hub", "run"]));
+        assert!(as_service(&["botroom-hub", "run", "--as-service"]));
     }
 }

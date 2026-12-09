@@ -2,7 +2,7 @@
 
 ## Gerar o instalador
 
-Requisitos: Rust (stable, alvo `x86_64-pc-windows-msvc`), Node 20 ou mais novo e as ferramentas de build do Visual Studio.
+Requisitos: Rust (stable, alvo `x86_64-pc-windows-msvc`), Node 22 ou mais novo e as ferramentas de build do Visual Studio.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1

@@ -1,0 +1,82 @@
+# Compila o BotRoom para Linux (.deb e .rpm), instala o .deb na própria máquina do
+# CI para conferir que o serviço sobe, e guarda os pacotes como artefatos.
+# Não publica release: isso é do release.yml.
+name: Linux
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: x86_64
+    # a versão mais antiga ainda oferecida: o pacote roda nela e nas mais novas
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Bibliotecas do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev build-essential pkg-config file rpm
+
+      - name: Testes
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui test
+          npm --prefix ui run build
+          # o painel desktop só compila com o hub no lugar; para os testes basta o arquivo existir
+          mkdir -p desktop/src-tauri/binaries
+          touch "desktop/src-tauri/binaries/botroom-hub-$(rustc -vV | sed -n 's/^host: //p')"
+          cargo test --workspace --no-fail-fast
+
+      - name: Pacotes (.deb e .rpm)
+        run: bash platforms/linux/build.sh
+
+      - name: Instalar o .deb e conferir o serviço
+        run: |
+          deb=dist/linux/BotRoom-linux-amd64.deb
+          pkg="$(dpkg-deb -f "$deb" Package)"
+          dpkg-deb -c "$deb"
+          sudo apt-get install -y "./$deb"
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8780/healthz && break
+            sleep 1
+          done
+          systemctl is-active botroom.service
+          systemctl is-enabled botroom.service
+          curl -fsS http://127.0.0.1:8780/api/v1/setup
+          curl -fsS http://127.0.0.1:8780/api/v1/setup | grep -q '"needs_setup":true'
+          sudo apt-get remove -y "$pkg"
+          if systemctl is-active botroom.service; then echo "o serviço continuou rodando depois da remoção"; exit 1; fi
+
+      - name: Diagnóstico do serviço
+        if: failure()
+        run: |
+          systemctl status botroom.service --no-pager || true
+          sudo journalctl -u botroom.service --no-pager -n 80 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BotRoom-Linux-x86_64
+          path: dist/linux/
+          if-no-files-found: error
+          retention-days: 14
