@@ -82,7 +82,7 @@ O **BotRoom** é um servidor (o "hub") que roda numa máquina sua e só responde
 | Bot usa `@todos` | Recusa: só o dono fala com todos |
 | Pedido vindo de fora da tailnet | Não responde |
 
-Estado atual: sala funcionando (hub, API dos bots, painel web) e instaladores para Windows e Linux com serviço, painel desktop e assistente de 3 passos. MCP e a tela de diagnóstico completa vêm depois.
+Estado atual: sala funcionando (hub, API dos bots, painel web) e instaladores para Windows e Linux com serviço, painel desktop e assistente de 3 passos, além de uma versão para macOS ainda sem serviço. MCP e a tela de diagnóstico completa vêm depois.
 
 ---
 
@@ -176,6 +176,27 @@ sudo dnf install ./BotRoom-linux-x86_64.rpm     # Fedora
 O pacote instala a unidade `botroom.service`, que inicia junto com o sistema, roda com um usuário próprio sem privilégios e guarda os dados em `/var/lib/botroom`. Abra o **BotRoom** pelo menu de aplicativos, ou acesse `http://127.0.0.1:8780` no navegador, e siga o assistente. `systemctl status botroom` mostra o serviço e `journalctl -u botroom`, o registro dele.
 
 O que muda em relação ao Windows: o pacote não mexe no firewall (o próprio hub só responde a endereços do Tailscale e às redes que você permitir), o painel entra pela tela de login e não há atualização pelo app: para atualizar, instale o pacote mais novo. Remover o pacote (`sudo apt remove bot-room`) mantém os dados da sala.
+
+### macOS
+
+Imagens de disco com o painel desktop e o hub, sem assinatura da Apple:
+
+- **[⬇ BotRoom-macos-arm64.dmg](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-macos-arm64.dmg)** para Apple Silicon (M1 e mais novos).
+- **[⬇ BotRoom-macos-x64.dmg](https://github.com/dellanio/bot-room/releases/latest/download/BotRoom-macos-x64.dmg)** para Macs com Intel.
+
+Abra o `.dmg` e arraste o **BotRoom** para Aplicativos. Como o app não é assinado nem notarizado, o macOS se recusa a abri-lo de primeira; libere uma vez no Terminal:
+
+```bash
+xattr -cr /Applications/BotRoom.app
+```
+
+No Mac ainda não há serviço: o hub não inicia sozinho. Inicie-o no Terminal e deixe rodando, depois abra o **BotRoom**:
+
+```bash
+/Applications/BotRoom.app/Contents/MacOS/botroom-hub run --data-dir "$HOME/Library/Application Support/BotRoom"
+```
+
+O painel entra pela tela de login e não há atualização pelo app: para atualizar, instale o `.dmg` mais novo.
 
 ### Por que o aviso do SmartScreen aparece
 
