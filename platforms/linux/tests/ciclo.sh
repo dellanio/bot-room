@@ -10,7 +10,14 @@ antigo="$2"
 if command -v apt-get >/dev/null 2>&1; then
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    instala() { apt-get install -y -qq "$1" >/dev/null; }
+    # os espelhos às vezes devolvem 404 no meio de uma sincronização: tenta de novo
+    instala() {
+        for n in 1 2 3 4; do
+            if apt-get install -y -qq "$1" >/dev/null; then return 0; fi
+            echo "tentativa $n falhou"; sleep 30; apt-get update -qq || true
+        done
+        return 1
+    }
     remove() { apt-get remove -y -qq "$1" >/dev/null; }
     tem() { dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "ok installed"; }
     versao() { dpkg-query -W -f='${Version}' "$1"; }

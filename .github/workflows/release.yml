@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  # para disparar o fluxo que publica os repositórios de APT e de RPM
+  actions: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -77,6 +79,8 @@ jobs:
     needs: windows
     runs-on: ubuntu-22.04
     timeout-minutes: 45
+    # os segredos da chave que assina os pacotes ficam neste ambiente
+    environment: pacotes
     steps:
       - uses: actions/checkout@v4
 
@@ -96,10 +100,35 @@ jobs:
       - name: Pacotes (.deb e .rpm)
         run: bash platforms/linux/build.sh
 
+      # Sem a chave cadastrada a release sai como antes, com o .rpm sem assinatura,
+      # e os repositórios não são atualizados.
+      - name: Assinar o .rpm
+        id: assinatura
+        env:
+          CHAVE: ${{ secrets.BOTROOM_GPG_PRIVATE_KEY }}
+          BOTROOM_GPG_PASSPHRASE: ${{ secrets.BOTROOM_GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$CHAVE" ]; then
+            echo "::warning::Sem o segredo BOTROOM_GPG_PRIVATE_KEY: o .rpm sai sem assinatura e os repositórios não são atualizados."
+            echo "feita=nao" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$CHAVE" | gpg --batch --quiet --import
+          export BOTROOM_GPG_KEY="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
+          bash platforms/linux/repo/assinar-rpm.sh dist/linux/BotRoom-linux-x86_64.rpm
+          rm -rf ~/.gnupg
+          echo "feita=sim" >> "$GITHUB_OUTPUT"
+
       - name: Enviar para a release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.ref_name }}" dist/linux/BotRoom-linux-amd64.deb dist/linux/BotRoom-linux-x86_64.rpm --clobber
+
+      - name: Publicar nos repositórios de APT e de RPM
+        if: steps.assinatura.outputs.feita == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pacotes.yml --ref main
 
   # Os .dmg do macOS também entram na release criada pelo job do Windows.
   macos:
