@@ -55,7 +55,11 @@ jobs:
       # os testes rodam na arquitetura da própria máquina; a outra só compila
       - name: Testes
         if: matrix.native
-        run: cargo test --workspace --no-fail-fast
+        run: |
+          # o painel desktop só compila com o hub no lugar; para os testes basta o arquivo existir
+          mkdir -p desktop/src-tauri/binaries
+          touch "desktop/src-tauri/binaries/botroom-hub-${{ matrix.target }}"
+          cargo test --workspace --no-fail-fast
 
       - name: Hub
         run: cargo build -p botroom-hub --release --target ${{ matrix.target }}

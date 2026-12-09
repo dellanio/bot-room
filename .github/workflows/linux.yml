@@ -43,6 +43,9 @@ jobs:
           npm --prefix ui ci --no-audit --no-fund
           npm --prefix ui test
           npm --prefix ui run build
+          # o painel desktop só compila com o hub no lugar; para os testes basta o arquivo existir
+          mkdir -p desktop/src-tauri/binaries
+          touch "desktop/src-tauri/binaries/botroom-hub-$(rustc -vV | sed -n 's/^host: //p')"
           cargo test --workspace --no-fail-fast
 
       - name: Pacotes (.deb e .rpm)
