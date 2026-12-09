@@ -53,11 +53,12 @@ instalar)
     confere
     ;;
 atualizar)
+    # Só o botroom: atualizar o sistema inteiro troca o systemd do contêiner no meio do teste.
     echo "==> Atualizar pelo gerenciador de pacotes"
     if apt_; then
-        (set -x; sudo apt-get update -qq; sudo apt-get upgrade -y -qq >/dev/null)
+        (set -x; sudo apt-get update -qq; insiste sudo apt-get install -y -qq --only-upgrade botroom >/dev/null)
     else
-        (set -x; sudo dnf upgrade -y -q --refresh >/dev/null)
+        (set -x; insiste sudo dnf upgrade -y -q --refresh botroom >/dev/null)
     fi
     confere
     ;;
