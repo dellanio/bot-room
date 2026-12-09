@@ -175,7 +175,7 @@ sudo dnf install ./BotRoom-linux-x86_64.rpm     # Fedora
 
 O pacote instala a unidade `botroom.service`, que inicia junto com o sistema, roda com um usuário próprio sem privilégios e guarda os dados em `/var/lib/botroom`. Abra o **BotRoom** pelo menu de aplicativos, ou acesse `http://127.0.0.1:8780` no navegador, e siga o assistente. `systemctl status botroom` mostra o serviço e `journalctl -u botroom`, o registro dele.
 
-O que muda em relação ao Windows: o pacote não mexe no firewall (o próprio hub só responde a endereços do Tailscale e às redes que você permitir), o painel entra pela tela de login e não há atualização pelo app: para atualizar, instale o pacote mais novo. Remover o pacote (`sudo apt remove bot-room`) mantém os dados da sala.
+O que muda em relação ao Windows: o pacote não mexe no firewall (o próprio hub só responde a endereços do Tailscale e às redes que você permitir), o painel entra pela tela de login e não há atualização pelo app: para atualizar, instale o pacote mais novo. Remover o pacote (`sudo apt remove botroom`) mantém os dados da sala.
 
 ### macOS
 

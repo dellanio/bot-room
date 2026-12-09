@@ -7,3 +7,4 @@
 # Arquivos que rodam no Linux precisam de fim de linha LF em qualquer máquina.
 *.sh text eol=lf
 *.service text eol=lf
+*.desktop text eol=lf

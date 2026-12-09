@@ -56,6 +56,12 @@ impl Updates {
     }
 }
 
+/// No Linux o BotRoom chega por pacote (.deb ou .rpm) e quem o atualiza é o
+/// gerenciador de pacotes do sistema: o painel não procura nem instala nada.
+pub fn by_package_manager(os: &str) -> bool {
+    os == "linux"
+}
+
 /// Onde fica a escolha do dono, dentro da pasta de configuração do painel.
 pub fn settings_file(config_dir: &Path) -> PathBuf {
     config_dir.join("settings.json")
@@ -209,6 +215,13 @@ fn dry_run(current: &str, found: tauri_plugin_updater::Result<Option<Update>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linux_leaves_updates_to_the_package_manager() {
+        assert!(by_package_manager("linux"));
+        assert!(!by_package_manager("windows"));
+        assert!(!by_package_manager("macos"));
+    }
 
     #[test]
     fn automatic_search_has_no_answer_until_the_owner_gives_one() {

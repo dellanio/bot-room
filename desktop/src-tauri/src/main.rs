@@ -29,6 +29,8 @@ const OFFLINE_PAGE: &str = "tauri://localhost/index.html";
 struct TrayItems {
     open: MenuItem<Wry>,
     quit: MenuItem<Wry>,
+    /// Só no Linux: o aviso de que as atualizações vêm pelo gerenciador de pacotes.
+    managed: Option<MenuItem<Wry>>,
 }
 
 /// Reescreve o menu da bandeja no idioma dado.
@@ -36,6 +38,9 @@ fn relabel_tray(app: &AppHandle, lang: lang::Lang) {
     if let Some(items) = app.try_state::<TrayItems>() {
         let _ = items.open.set_text(texts::tray_open(lang));
         let _ = items.quit.set_text(texts::tray_quit(lang));
+        if let Some(managed) = &items.managed {
+            let _ = managed.set_text(texts::managed_updates_label(lang));
+        }
     }
     if let Some(updates) = app.try_state::<update::Updates>() {
         updates.relabel(lang);
@@ -149,15 +154,23 @@ fn main() {
             let offline_page = Url::parse(OFFLINE_PAGE)?;
 
             let open = MenuItem::with_id(app, "open", texts::tray_open(lang), true, None::<&str>)?;
-            let update_item = MenuItem::with_id(app, update::MENU_ID, texts::menu_label(lang, None), true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", texts::tray_quit(lang), true, None::<&str>)?;
-            let settings = update::settings_file(&app.path().app_config_dir()?);
-            let auto_on = update::load_auto(&settings) == Some(true);
-            let auto_item =
-                CheckMenuItem::with_id(app, update::AUTO_MENU_ID, texts::auto_menu_label(lang), true, auto_on, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open, &update_item, &auto_item, &quit])?;
-            app.manage(update::Updates::new(update_item, auto_item, settings));
-            app.manage(TrayItems { open: open.clone(), quit: quit.clone() });
+            let self_updating = !update::by_package_manager(std::env::consts::OS);
+            let (menu, managed) = if self_updating {
+                let update_item = MenuItem::with_id(app, update::MENU_ID, texts::menu_label(lang, None), true, None::<&str>)?;
+                let settings = update::settings_file(&app.path().app_config_dir()?);
+                let auto_on = update::load_auto(&settings) == Some(true);
+                let auto_item =
+                    CheckMenuItem::with_id(app, update::AUTO_MENU_ID, texts::auto_menu_label(lang), true, auto_on, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&open, &update_item, &auto_item, &quit])?;
+                app.manage(update::Updates::new(update_item, auto_item, settings));
+                (menu, None)
+            } else {
+                // item apagado: só informa, não há o que clicar
+                let notice = MenuItem::with_id(app, "managed-updates", texts::managed_updates_label(lang), false, None::<&str>)?;
+                (Menu::with_items(app, &[&open, &notice, &quit])?, Some(notice))
+            };
+            app.manage(TrayItems { open: open.clone(), quit: quit.clone(), managed });
             let mut tray = TrayIconBuilder::with_id(TRAY)
                 .tooltip(texts::tray_tip(lang, false))
                 .menu(&menu)
@@ -182,7 +195,9 @@ fn main() {
 
             let handle = app.handle().clone();
             std::thread::spawn(move || watch_hub(handle, offline_page, wake_rx));
-            update::start(app.handle().clone());
+            if self_updating {
+                update::start(app.handle().clone());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {

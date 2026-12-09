@@ -175,7 +175,7 @@ sudo dnf install ./BotRoom-linux-x86_64.rpm     # Fedora
 
 The package installs the `botroom.service` unit, which starts with the system, runs under its own unprivileged user and keeps the data in `/var/lib/botroom`. Open **BotRoom** from the applications menu, or go to `http://127.0.0.1:8780` in the browser, and follow the wizard. `systemctl status botroom` shows the service and `journalctl -u botroom` its log.
 
-What is different from Windows: the package does not touch the firewall (the hub itself only answers Tailscale addresses and the networks you allow), the panel signs in through the login screen, and there is no in-app update: to update, install the newer package. Removing the package (`sudo apt remove bot-room`) keeps the room data.
+What is different from Windows: the package does not touch the firewall (the hub itself only answers Tailscale addresses and the networks you allow), the panel signs in through the login screen, and there is no in-app update: to update, install the newer package. Removing the package (`sudo apt remove botroom`) keeps the room data.
 
 ### macOS
 
