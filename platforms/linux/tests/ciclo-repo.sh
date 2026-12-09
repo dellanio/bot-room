@@ -9,6 +9,16 @@ esperada="${3:-}"
 sudo() { "$@"; }
 apt_() { command -v apt-get >/dev/null 2>&1; }
 if apt_; then export DEBIAN_FRONTEND=noninteractive; fi
+# os espelhos das distros às vezes devolvem 404 no meio de uma sincronização
+insiste() {
+    for n in 1 2 3 4; do
+        if "$@"; then return 0; fi
+        echo "tentativa $n falhou: $*"
+        sleep 30
+        if apt_; then apt-get update -qq || true; fi
+    done
+    return 1
+}
 versao() { if apt_; then dpkg-query -W -f='${Version}' botroom; else rpm -q --qf '%{VERSION}' botroom; fi; }
 espera_hub() {
     for _ in $(seq 1 60); do
@@ -32,12 +42,12 @@ instalar)
         curl -fsSL "$url/botroom.gpg" | sudo tee /usr/share/keyrings/botroom.gpg >/dev/null
         echo "deb [arch=amd64 signed-by=/usr/share/keyrings/botroom.gpg] $url/apt stable main" | sudo tee /etc/apt/sources.list.d/botroom.list
         sudo apt-get update -qq
-        sudo apt-get install -y -qq botroom >/dev/null)
+        insiste sudo apt-get install -y -qq botroom >/dev/null)
         apt-cache policy botroom | sed -n 1,6p
     else
         (set -x
         curl -fsSL "$url/rpm/botroom.repo" | sudo tee /etc/yum.repos.d/botroom.repo
-        sudo dnf install -y -q botroom >/dev/null)
+        insiste sudo dnf install -y -q botroom >/dev/null)
         rpm -q --qf 'assinatura do pacote: %{RSAHEADER:pgpsig}\n' botroom
     fi
     confere
