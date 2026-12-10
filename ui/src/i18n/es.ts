@@ -32,7 +32,7 @@ export const es: Dict = {
     dataDir: "Carpeta de datos",
     dataDirHint: "Todo lo que BotRoom almacena está en una sola carpeta: la base con las salas y los mensajes, la configuración y las fotos.",
     openFolder: "Abrir carpeta",
-    aboutFailed: "No pude leer la versión ni la carpeta de datos.",
+    aboutFailed: "No pude leer la versión instalada.",
     /** `{author}` marca onde entra o link do autor. */
     credit: "App diseñada y desarrollada por {author}",
   },

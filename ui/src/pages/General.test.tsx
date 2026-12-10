@@ -6,11 +6,9 @@ import { t } from "../strings";
 import { Providers, fakeFetch, json } from "../test-utils";
 import { Manage } from "./Manage";
 
-const DATA_DIR = "C:\\ProgramData\\BotRoom";
-
 function server(status = 200) {
   return fakeFetch((c) => {
-    if (c.method === "GET" && c.url === "/api/v1/about") return status === 200 ? json({ version: "0.3.2", data_dir: DATA_DIR }) : json({ error: "internal" }, status);
+    if (c.method === "GET" && c.url === "/api/v1/about") return status === 200 ? json({ version: "0.3.2" }) : json({ error: "internal" }, status);
     return undefined;
   });
 }
@@ -46,14 +44,13 @@ afterEach(() => {
 });
 
 describe("aba Geral", () => {
-  it("é a primeira aba e mostra a versão instalada e a pasta de dados", async () => {
+  it("é a primeira aba e mostra a versão instalada", async () => {
     server();
     show();
     const tabs = within(screen.getByRole("navigation", { name: t.manage.sections })).getAllByRole("link");
     expect(tabs[0]).toHaveTextContent(t.manage.general);
     expect(tabs[0]).toHaveAttribute("aria-current", "page");
     expect(await screen.findByText("0.3.2")).toBeInTheDocument();
-    expect(screen.getByText(DATA_DIR)).toBeInTheDocument();
   });
 
   it("a última linha credita o autor, com o @ levando ao perfil dele", async () => {
@@ -73,9 +70,9 @@ describe("aba Geral", () => {
     show();
     const sw = screen.getByRole("switch", { name: t.general.autostart });
     expect(sw).toBeDisabled();
-    expect(screen.getByText(t.general.desktopOnly)).toBeInTheDocument();
-    expect(await screen.findByText(DATA_DIR)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: t.general.openFolder })).toBeNull();
+    expect(screen.getAllByText(t.general.desktopOnly)).toHaveLength(2);
+    expect(screen.getByRole("button", { name: t.general.openFolder })).toBeDisabled();
+    expect(await screen.findByText("0.3.2")).toBeInTheDocument();
     expect(asked).toEqual([]);
   });
 
@@ -110,7 +107,10 @@ describe("aba Geral", () => {
     server();
     const user = userEvent.setup();
     show();
-    await user.click(await screen.findByRole("button", { name: t.general.openFolder }));
+    const open = screen.getByRole("button", { name: t.general.openFolder });
+    // o botão abre a pasta direto: o caminho não aparece escrito na tela
+    expect(open.closest("section")?.querySelector("code")).toBeNull();
+    await user.click(open);
     expect(asked.at(-1)).toBe("https://app.botroom.invalid/open-data");
   });
 

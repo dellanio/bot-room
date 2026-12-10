@@ -32,7 +32,7 @@ export const zhCN: Dict = {
     dataDir: "数据文件夹",
     dataDirHint: "BotRoom 保存的所有内容都在同一个文件夹中：房间和消息的数据库、设置和头像。",
     openFolder: "打开文件夹",
-    aboutFailed: "无法读取版本和数据文件夹。",
+    aboutFailed: "无法读取已安装的版本。",
     /** `{author}` marca onde entra o link do autor. */
     credit: "应用由 {author} 设计与开发",
   },

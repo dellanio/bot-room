@@ -36,7 +36,7 @@ export const en = {
     dataDir: "Data folder",
     dataDirHint: "Everything BotRoom stores lives in a single folder: the rooms and messages database, the settings and the photos.",
     openFolder: "Open folder",
-    aboutFailed: "Could not read the version and the data folder.",
+    aboutFailed: "Could not read the installed version.",
     /** `{author}` marca onde entra o link do autor. */
     credit: "App designed and developed by {author}",
   },

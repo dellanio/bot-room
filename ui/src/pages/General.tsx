@@ -7,7 +7,7 @@ import type { About } from "../types";
 
 const AUTHOR = { handle: "@dellanioz", url: "https://x.com/dellanioz" };
 
-/** O aplicativo nesta máquina: abrir com o sistema, versão instalada e pasta de dados. */
+/** O aplicativo nesta máquina: abrir com o sistema, versão instalada e botão que abre a pasta de dados. */
 export function General() {
   const [about, setAbout] = useState<About | null>(null);
   const [failed, setFailed] = useState(false);
@@ -67,13 +67,11 @@ export function General() {
         <div>
           <h2>{t.general.dataDir}</h2>
           <p className="muted">{t.general.dataDirHint}</p>
-          {about ? <code className="address">{about.data_dir}</code> : null}
+          {here ? null : <p className="muted">{t.general.desktopOnly}</p>}
         </div>
-        {here ? (
-          <button type="button" className="btn" onClick={desktop.openDataDir}>
-            {t.general.openFolder}
-          </button>
-        ) : null}
+        <button type="button" className="btn" disabled={!here} onClick={desktop.openDataDir}>
+          {t.general.openFolder}
+        </button>
       </section>
 
       <p className="muted credit">
