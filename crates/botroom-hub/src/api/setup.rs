@@ -154,7 +154,8 @@ async fn change_password(
         }
     }
     let db = st.db.clone();
-    let (new, keep) = (body.password, session.token);
+    let new = body.password;
+    let keep = session.token;
     tokio::task::spawn_blocking(move || db.set_owner_password(&new, &keep))
         .await
         .map_err(|_| ApiError::new(500, "internal"))??;
