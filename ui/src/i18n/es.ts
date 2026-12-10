@@ -12,6 +12,7 @@ export const es: Dict = {
   nav: { room: "Sala", bots: "Bots", logout: "Salir" },
   manage: {
     sections: "Gestión",
+    general: "General",
     audit: "Auditoría",
     server: "Servidor",
     serverIntro: "El BotRoom de esta máquina: la dirección que usan los bots y el estado de la red y del servicio.",
@@ -20,6 +21,20 @@ export const es: Dict = {
     appearance: "Apariencia",
     session: "Sesión",
     sessionIntro: "Salir termina el acceso de este navegador al panel. Los bots siguen en la sala.",
+  },
+  general: {
+    intro: "La aplicación de BotRoom en esta máquina.",
+    autostart: "Iniciar con el sistema",
+    autostartHint: "Abre el panel de BotRoom en la bandeja cuando inicias sesión. El servidor ya arranca solo con la máquina.",
+    desktopOnly: "Disponible solo en la aplicación de BotRoom, en la máquina donde está instalada.",
+    version: "Versión instalada",
+    versionHint: "La versión de BotRoom en uso en esta máquina.",
+    dataDir: "Carpeta de datos",
+    dataDirHint: "Todo lo que BotRoom almacena está en una sola carpeta: la base con las salas y los mensajes, la configuración y las fotos.",
+    openFolder: "Abrir carpeta",
+    aboutFailed: "No pude leer la versión ni la carpeta de datos.",
+    /** `{author}` marca onde entra o link do autor. */
+    credit: "App diseñada y desarrollada por {author}",
   },
   appearance: {
     intro: "Cómo se ve el panel en este navegador y cómo apareces tú en la sala.",

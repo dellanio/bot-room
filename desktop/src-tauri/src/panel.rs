@@ -8,6 +8,10 @@ use std::time::Duration;
 pub const DEFAULT_PORT: u16 = 8780;
 /// Endereço de mentira que a tela de servidor parado abre para pedir nova tentativa.
 pub const RETRY_HOST: &str = "retry.botroom.invalid";
+/// Endereço de mentira por onde a aba Geral pede uma ação ao painel.
+pub const ACTION_HOST: &str = "app.botroom.invalid";
+/// Argumento com que o sistema abre o painel no login: ele começa na bandeja.
+pub const AUTOSTART_ARG: &str = "--autostart";
 
 /// Onde o serviço guarda `hub.json` e `panel.secret`. `BOTROOM_DATA_DIR`
 /// existe só para desenvolvimento.
@@ -94,12 +98,44 @@ fn percent_encode(text: &str) -> String {
     out
 }
 
+/// O que a aba Geral pode pedir ao painel. A lista é fechada e nenhuma ação
+/// leva dado da página: a pasta aberta é sempre a de dados.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    /// Conta à página se o painel abre com o sistema.
+    State,
+    OpenDataDir,
+    Autostart(bool),
+}
+
+fn action_for(path: &str) -> Option<Action> {
+    match path {
+        "state" => Some(Action::State),
+        "open-data" => Some(Action::OpenDataDir),
+        "autostart/on" => Some(Action::Autostart(true)),
+        "autostart/off" => Some(Action::Autostart(false)),
+        _ => None,
+    }
+}
+
+/// O que o painel roda na página para responder a um pedido da aba Geral.
+pub fn state_script(autostart: bool) -> String {
+    format!(r#"window.dispatchEvent(new CustomEvent("botroom-desktop",{{detail:{{autostart:{autostart}}}}}));"#)
+}
+
+/// O painel foi aberto pelo sistema, no login, e não pelo dono?
+pub fn started_by_system(args: impl IntoIterator<Item = String>) -> bool {
+    args.into_iter().skip(1).any(|a| a == AUTOSTART_ARG)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Nav {
     /// Página do próprio hub ou tela local do painel.
     Allow,
     /// Pedido de nova tentativa vindo da tela de servidor parado.
     Retry,
+    /// Pedido da aba Geral: o painel faz e a página fica onde está.
+    Action(Action),
     /// Endereço de fora: abre no navegador padrão, não na janela.
     External,
     Deny,
@@ -120,6 +156,10 @@ pub fn classify_navigation(url: &str, port: u16) -> Nav {
         "http" | "https" if authority == "tauri.localhost" => Nav::Allow,
         "http" if authority == format!("127.0.0.1:{port}") => Nav::Allow,
         "http" | "https" if authority == RETRY_HOST => Nav::Retry,
+        "https" if authority == ACTION_HOST => {
+            let path = rest[authority.len()..].split(['?', '#']).next().unwrap_or("").trim_start_matches('/');
+            action_for(path).map_or(Nav::Deny, Nav::Action)
+        }
         "http" | "https" => Nav::External,
         _ => Nav::Deny,
     }
@@ -273,6 +313,33 @@ mod tests {
     }
 
     #[test]
+    fn general_tab_asks_the_panel_for_its_actions() {
+        let port = 8780;
+        for (url, action) in [
+            ("https://app.botroom.invalid/state", Action::State),
+            ("https://app.botroom.invalid/open-data", Action::OpenDataDir),
+            ("https://app.botroom.invalid/autostart/on", Action::Autostart(true)),
+            ("https://app.botroom.invalid/autostart/off", Action::Autostart(false)),
+            ("https://app.botroom.invalid/state?x=1", Action::State),
+        ] {
+            assert_eq!(classify_navigation(url, port), Nav::Action(action), "{url}");
+        }
+    }
+
+    #[test]
+    fn state_reply_is_a_window_event_with_the_autostart_flag() {
+        assert_eq!(state_script(true), r#"window.dispatchEvent(new CustomEvent("botroom-desktop",{detail:{autostart:true}}));"#);
+        assert!(state_script(false).contains("autostart:false"));
+    }
+
+    #[test]
+    fn started_by_the_system_only_with_the_autostart_flag() {
+        assert!(started_by_system(["BotRoom.exe", "--autostart"].map(String::from)));
+        assert!(!started_by_system(["BotRoom.exe"].map(String::from)));
+        assert!(!started_by_system(["BotRoom.exe", "autostart"].map(String::from)));
+    }
+
+    #[test]
     fn window_only_navigates_inside_the_local_hub() {
         let port = 8780;
         for ok in ["http://127.0.0.1:8780/", "http://127.0.0.1:8780/enter?ticket=x", "http://tauri.localhost/index.html", "tauri://localhost/index.html", "about:blank"] {
@@ -281,6 +348,10 @@ mod tests {
         assert_eq!(classify_navigation("https://retry.botroom.invalid/", port), Nav::Retry);
         for out in ["https://tailscale.com/download", "http://127.0.0.1:9999/", "http://127.0.0.1.evil.com:8780/", "http://localhost:8780/", "http://meu-pc.tail1a2b3c.ts.net:8780/"] {
             assert_eq!(classify_navigation(out, port), Nav::External, "{out}");
+        }
+        // um pedido de ação desconhecido não vira link para o navegador
+        for no in ["https://app.botroom.invalid/", "https://app.botroom.invalid/apagar-tudo", "https://app.botroom.invalid/autostart/talvez"] {
+            assert_eq!(classify_navigation(no, port), Nav::Deny, "{no}");
         }
         for no in ["file:///C:/Windows/win.ini", "javascript:alert(1)", "ms-settings:x", "", "http://user@127.0.0.1:8780@evil.com/"] {
             assert_eq!(classify_navigation(no, port), Nav::Deny, "{no}");

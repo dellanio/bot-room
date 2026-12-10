@@ -140,6 +140,13 @@ export interface Diag {
   server: ServerDiag;
 }
 
+/** O aplicativo instalado (`/api/v1/about`). */
+export interface About {
+  version: string;
+  /** Onde o servidor guarda tudo: banco, configurações e fotos. */
+  data_dir: string;
+}
+
 export interface InviteResult {
   bot: Member;
   token: string;

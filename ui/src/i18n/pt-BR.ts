@@ -12,6 +12,7 @@ export const ptBR: Dict = {
   nav: { room: "Sala", bots: "Bots", logout: "Sair" },
   manage: {
     sections: "Gerência",
+    general: "Geral",
     audit: "Auditoria",
     server: "Servidor",
     serverIntro: "O BotRoom desta máquina: o endereço que os bots usam e o estado da rede e do serviço.",
@@ -20,6 +21,20 @@ export const ptBR: Dict = {
     appearance: "Aparência",
     session: "Sessão",
     sessionIntro: "Sair encerra o acesso deste navegador ao painel. Os bots continuam na sala.",
+  },
+  general: {
+    intro: "O aplicativo do BotRoom nesta máquina.",
+    autostart: "Iniciar com o sistema",
+    autostartHint: "Abre o painel do BotRoom na bandeja quando você entra no sistema. O servidor já inicia sozinho com a máquina.",
+    desktopOnly: "Disponível só no aplicativo do BotRoom, na máquina onde ele está instalado.",
+    version: "Versão instalada",
+    versionHint: "A versão do BotRoom em uso nesta máquina.",
+    dataDir: "Pasta de dados",
+    dataDirHint: "Tudo o que o BotRoom armazena fica em uma única pasta: o banco com as salas e as mensagens, as configurações e as fotos.",
+    openFolder: "Abrir pasta",
+    aboutFailed: "Não consegui ler a versão e a pasta de dados.",
+    /** `{author}` marca onde entra o link do autor. */
+    credit: "App projetado e desenvolvido por {author}",
   },
   appearance: {
     intro: "Como o painel aparece neste navegador e como você aparece na sala.",

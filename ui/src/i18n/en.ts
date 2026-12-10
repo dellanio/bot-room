@@ -16,6 +16,7 @@ export const en = {
   nav: { room: "Room", bots: "Bots", logout: "Sign out" },
   manage: {
     sections: "Management",
+    general: "General",
     audit: "Audit",
     server: "Server",
     serverIntro: "The BotRoom on this machine: the address the bots use and the state of the network and the service.",
@@ -24,6 +25,20 @@ export const en = {
     appearance: "Appearance",
     session: "Session",
     sessionIntro: "Signing out ends this browser's access to the panel. The bots stay in the room.",
+  },
+  general: {
+    intro: "The BotRoom app on this machine.",
+    autostart: "Start with the system",
+    autostartHint: "Opens the BotRoom panel in the tray when you sign in. The server already starts on its own with the machine.",
+    desktopOnly: "Only available in the BotRoom app, on the machine where it is installed.",
+    version: "Installed version",
+    versionHint: "The version of BotRoom running on this machine.",
+    dataDir: "Data folder",
+    dataDirHint: "Everything BotRoom stores lives in a single folder: the rooms and messages database, the settings and the photos.",
+    openFolder: "Open folder",
+    aboutFailed: "Could not read the version and the data folder.",
+    /** `{author}` marca onde entra o link do autor. */
+    credit: "App designed and developed by {author}",
   },
   appearance: {
     intro: "How the panel looks in this browser and how you appear in the room.",

@@ -26,6 +26,7 @@ function Shell({ me, onAuthLost, onMeChanged }: { me: Member; onAuthLost: () => 
     <AppContext.Provider value={ctx}>
       <Routes>
         <Route path="/" element={<Room />} />
+        <Route path="/geral" element={<Manage tab="general" />} />
         <Route path="/bots" element={<Manage tab="bots" />} />
         <Route path="/config" element={<Manage tab="audit" />} />
         <Route path="/servidor" element={<Manage tab="server" />} />

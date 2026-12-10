@@ -12,6 +12,7 @@ export const zhCN: Dict = {
   nav: { room: "房间", bots: "机器人", logout: "退出" },
   manage: {
     sections: "管理",
+    general: "常规",
     audit: "审计",
     server: "服务器",
     serverIntro: "这台设备上的 BotRoom：机器人使用的地址，以及网络和服务的状态。",
@@ -20,6 +21,20 @@ export const zhCN: Dict = {
     appearance: "外观",
     session: "会话",
     sessionIntro: "退出后，此浏览器将无法再访问面板。机器人仍留在房间里。",
+  },
+  general: {
+    intro: "这台电脑上的 BotRoom 应用。",
+    autostart: "随系统启动",
+    autostartHint: "登录系统时在托盘中打开 BotRoom 面板。服务器本来就会随电脑自动启动。",
+    desktopOnly: "仅在安装了 BotRoom 的电脑上的应用中可用。",
+    version: "已安装版本",
+    versionHint: "这台电脑上正在使用的 BotRoom 版本。",
+    dataDir: "数据文件夹",
+    dataDirHint: "BotRoom 保存的所有内容都在同一个文件夹中：房间和消息的数据库、设置和头像。",
+    openFolder: "打开文件夹",
+    aboutFailed: "无法读取版本和数据文件夹。",
+    /** `{author}` marca onde entra o link do autor. */
+    credit: "应用由 {author} 设计与开发",
   },
   appearance: {
     intro: "面板在此浏览器中的外观，以及你在房间里的样子。",

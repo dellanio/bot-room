@@ -14,10 +14,10 @@ function walk(dir) {
   });
 }
 
-/** Endereços que não saem da máquina: o próprio hub, namespaces XML e o sinal de "tentar de novo" que o painel intercepta. */
-const LOCAL = /^https?:\/\/(127\.0\.0\.1|localhost|tauri\.localhost|www\.w3\.org\/|retry\.botroom\.invalid\/)/;
+/** Endereços que não saem da máquina: o próprio hub, namespaces XML e os sinais que o painel intercepta ("tentar de novo" e as ações da aba Geral). */
+const LOCAL = /^https?:\/\/(127\.0\.0\.1|localhost|tauri\.localhost|www\.w3\.org\/|(retry|app)\.botroom\.invalid\/)/;
 /** Links que só abrem quando o dono clica (no navegador do sistema); nada é carregado deles. */
-const LINKS = ["https://tailscale.com/download"];
+const LINKS = ["https://tailscale.com/download", "https://x.com/dellanioz"];
 
 it("nem o painel nem a tela de servidor parado apontam para fora", () => {
   const files = [

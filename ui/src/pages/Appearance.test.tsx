@@ -45,7 +45,7 @@ describe("aparência", () => {
     server();
     render(<Harness start={owner} />);
     const tabs = within(screen.getByRole("navigation", { name: t.manage.sections }));
-    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual([t.nav.bots, t.manage.audit, t.manage.server, t.manage.appearance]);
+    expect(tabs.getAllByRole("link").map((a) => a.textContent)).toEqual([t.manage.general, t.nav.bots, t.manage.audit, t.manage.server, t.manage.appearance]);
     expect(tabs.getByRole("link", { current: "page" })).toHaveTextContent(t.manage.appearance);
     expect(screen.getByRole("heading", { level: 1, name: t.manage.appearance })).toBeInTheDocument();
   });
