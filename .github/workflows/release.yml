@@ -1,32 +1,29 @@
 # Gera o instalador do Windows, os pacotes do Linux e os .dmg do macOS e publica a release quando uma tag vX.Y.Z é enviada.
 # O painel instalado procura atualizações em releases/latest/download/latest.json.
 name: Release
-
 on:
   push:
     tags: ["v*.*.*"]
-
 permissions:
   contents: write
   # para disparar o fluxo que publica os repositórios de APT e de RPM
   actions: write
-
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
-
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Conferir a tag e ler as notas
         id: meta
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:TAG
           $toml = Get-Content Cargo.toml -Raw
           $version = [regex]::Match($toml, '(?m)^version = "([^"]+)"').Groups[1].Value
           if ($tag -ne "v$version") { throw "A tag $tag não bate com a versão $version do Cargo.toml." }
@@ -38,17 +35,13 @@ jobs:
           $policy = "[Code signing policy](https://github.com/dellanio/bot-room#code-signing-policy)"
           Set-Content -Path release-body.md -Value "$notes`n`n---`n`n$policy" -Encoding utf8
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           targets: x86_64-pc-windows-msvc
-
-      - uses: Swatinem/rust-cache@v2
-
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - name: Testes
         shell: pwsh
         run: |
@@ -56,108 +49,95 @@ jobs:
           npm --prefix ui test
           npm --prefix ui run build
           cargo test
-
       - name: Construir o instalador
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          powershell -ExecutionPolicy Bypass -File platforms\windows\build.ps1 -NotesFile notes.txt
-          if ($LASTEXITCODE -ne 0) { throw "O build falhou." }
-
+          npm --prefix ui ci --no-audit --no-fund
+          npx --prefix ui tauri build --target x86_64-pc-windows-msvc
+          $exe = Get-ChildItem "crates\desktop\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\*.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Instalador .exe não encontrado." }
+          Copy-Item $exe.FullName "bot-room-setup.exe"
+          Copy-Item "crates\desktop\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\*.exe.sig" "bot-room-setup.exe.sig"
+          Copy-Item "crates\desktop\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\*.exe.sig" "latest.json.sig"
+          # latest.json é o índice que o instalador consulta para atualizar; precisa ficar na release
+          Get-Content -Path "crates\desktop\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\latest.json" -Raw | Out-File -FilePath "latest.json" -Encoding utf8NoBOM
       - name: Publicar a release
         shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          $files = @("dist\windows\BotRoom-Setup.exe")
-          if (Test-Path "dist\windows\latest.json") { $files += "dist\windows\latest.json" }
-          gh release create "${{ github.ref_name }}" $files --title "BotRoom ${{ steps.meta.outputs.version }}" --notes-file release-body.md --verify-tag
+          gh release create "$env:TAG" "bot-room-setup.exe" "bot-room-setup.exe.sig" "latest.json.sig" "latest.json" "notes.txt" --title "BotRoom $env:VERSION" --notes-file release-body.md --latest
 
-  # Os pacotes do Linux entram na release que o job do Windows acabou de criar.
   linux:
-    needs: windows
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
-    # os segredos da chave que assina os pacotes ficam neste ambiente
-    environment: pacotes
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-
-      - name: Bibliotecas do sistema
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Instalar dependências
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev build-essential pkg-config file rpm
-
-      - name: Pacotes (.deb e .rpm)
-        run: bash platforms/linux/build.sh
-
-      # Sem a chave cadastrada a release sai como antes, com o .rpm sem assinatura,
-      # e os repositórios não são atualizados.
-      - name: Assinar o .rpm
-        id: assinatura
-        env:
-          CHAVE: ${{ secrets.BOTROOM_GPG_PRIVATE_KEY }}
-          BOTROOM_GPG_PASSPHRASE: ${{ secrets.BOTROOM_GPG_PASSPHRASE }}
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libasound2-dev libudev-dev dpkg-dev rpm
+      - name: Testes
         run: |
-          if [ -z "$CHAVE" ]; then
-            echo "::warning::Sem o segredo BOTROOM_GPG_PRIVATE_KEY: o .rpm sai sem assinatura e os repositórios não são atualizados."
-            echo "feita=nao" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          printf '%s' "$CHAVE" | gpg --batch --quiet --import
-          export BOTROOM_GPG_KEY="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1 == "fpr" { print $10; exit }')"
-          bash platforms/linux/repo/assinar-rpm.sh dist/linux/BotRoom-linux-x86_64.rpm
-          rm -rf ~/.gnupg
-          echo "feita=sim" >> "$GITHUB_OUTPUT"
-
-      - name: Enviar para a release
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui test
+          npm --prefix ui run build
+          cargo test
+      - name: Construir os pacotes
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" dist/linux/BotRoom-linux-amd64.deb dist/linux/BotRoom-linux-x86_64.rpm --clobber
-
-      - name: Publicar nos repositórios de APT e de RPM
-        if: steps.assinatura.outputs.feita == 'sim'
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npx --prefix ui tauri build
+          cp crates/desktop/src-tauri/target/release/bundle/deb/*.deb bot-room.deb
+          cp crates/desktop/src-tauri/target/release/bundle/rpm/*.rpm bot-room.rpm
+          cp crates/desktop/src-tauri/target/release/bundle/deb/*.deb.sig bot-room.deb.sig
+          cp crates/desktop/src-tauri/target/release/bundle/rpm/*.rpm.sig bot-room.rpm.sig
+      - name: Enviar os pacotes para a release
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pacotes.yml --ref main
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" bot-room.deb bot-room.rpm bot-room.deb.sig bot-room.rpm.sig --clobber
 
-  # Os .dmg do macOS também entram na release criada pelo job do Windows.
   macos:
-    needs: windows
     runs-on: macos-latest
     timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
-          targets: ${{ matrix.target }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ${{ matrix.target }}
-
-      - name: Hub e painel desktop (.dmg)
-        run: bash platforms/macos/build.sh ${{ matrix.target }}
-
-      - name: Enviar para a release
+          targets: aarch64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+      - name: Testes
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npm --prefix ui test
+          npm --prefix ui run build
+          cargo test
+      - name: Construir os pacotes
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" dist/macos/*.dmg --clobber
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm --prefix ui ci --no-audit --no-fund
+          npx --prefix ui tauri build
+          cp crates/desktop/src-tauri/target/release/bundle/dmg/*.dmg bot-room.dmg
+          cp crates/desktop/src-tauri/target/release/bundle/dmg/*.dmg.sig bot-room.dmg.sig
+      - name: Enviar os pacotes para a release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$TAG" bot-room.dmg bot-room.dmg.sig --clobber
