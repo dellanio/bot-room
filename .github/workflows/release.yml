@@ -20,13 +20,15 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Conferir a tag e ler as notas
         id: meta
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = $env:TAG
           $toml = Get-Content Cargo.toml -Raw
           $version = [regex]::Match($toml, '(?m)^version = "([^"]+)"').Groups[1].Value
           if ($tag -ne "v$version") { throw "A tag $tag não bate com a versão $version do Cargo.toml." }
@@ -39,15 +41,15 @@ jobs:
           Set-Content -Path release-body.md -Value "$notes`n`n---`n`n$policy" -Encoding utf8
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           targets: x86_64-pc-windows-msvc
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
 
       - name: Testes
         shell: pwsh
@@ -69,10 +71,12 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           $files = @("dist\windows\BotRoom-Setup.exe")
           if (Test-Path "dist\windows\latest.json") { $files += "dist\windows\latest.json" }
-          gh release create "${{ github.ref_name }}" $files --title "BotRoom ${{ steps.meta.outputs.version }}" --notes-file release-body.md --verify-tag
+          gh release create "$env:TAG" $files --title "BotRoom $env:VERSION" --notes-file release-body.md --verify-tag
 
   # Os pacotes do Linux entram na release que o job do Windows acabou de criar.
   linux:
@@ -82,15 +86,15 @@ jobs:
     # os segredos da chave que assina os pacotes ficam neste ambiente
     environment: pacotes
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
 
       - name: Bibliotecas do sistema
         run: |
@@ -122,7 +126,8 @@ jobs:
       - name: Enviar para a release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" dist/linux/BotRoom-linux-amd64.deb dist/linux/BotRoom-linux-x86_64.rpm --clobber
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/linux/BotRoom-linux-amd64.deb dist/linux/BotRoom-linux-x86_64.rpm --clobber
 
       - name: Publicar nos repositórios de APT e de RPM
         if: steps.assinatura.outputs.feita == 'sim'
@@ -140,17 +145,17 @@ jobs:
       matrix:
         target: [aarch64-apple-darwin, x86_64-apple-darwin]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
         with:
           targets: ${{ matrix.target }}
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           key: ${{ matrix.target }}
 
@@ -160,4 +165,5 @@ jobs:
       - name: Enviar para a release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.ref_name }}" dist/macos/*.dmg --clobber
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" dist/macos/*.dmg --clobber

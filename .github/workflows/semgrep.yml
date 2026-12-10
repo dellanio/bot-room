@@ -15,8 +15,8 @@ jobs:
     container:
       image: semgrep/semgrep:1.183.0
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - run: semgrep scan --config auto --sarif --output semgrep.sarif
-      - uses: github/codeql-action/upload-sarif@v3
+      - uses: github/codeql-action/upload-sarif@bd1677e6543e453c6fa94c1e3b3227af5a7d69d6
         with:
           sarif_file: semgrep.sarif
