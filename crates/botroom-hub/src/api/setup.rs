@@ -22,6 +22,7 @@ pub fn routes() -> Router<AppState> {
         .route("/session", post(login).delete(logout))
         .route("/session/local", post(login_local))
         .route("/session/ticket", post(super::ticket::issue))
+        .route("/password", put(change_password))
         .route("/me", get(me))
         .route("/lang", put(set_lang))
 }
@@ -112,6 +113,56 @@ async fn login(
 }
 
 #[derive(Deserialize)]
+struct PasswordBody {
+    /// A senha em uso. Dispensada na própria máquina do hub.
+    current: Option<String>,
+    password: String,
+}
+
+/// De outra máquina, trocar a senha exige a senha em uso. Na máquina do hub
+/// não: quem está nela já lê o segredo do painel, e é por ali que o dono
+/// redefine uma senha esquecida.
+pub(crate) fn needs_current_password(ip: IpAddr) -> bool {
+    !is_loopback(ip)
+}
+
+/// Troca a senha do painel. As outras sessões caem; os bots não são afetados.
+async fn change_password(
+    State(st): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    session: OwnerSession,
+    Json(body): Json<PasswordBody>,
+) -> ApiResult<StatusCode> {
+    let ip = addr.ip();
+    if body.password.chars().count() < 8 {
+        return Err(ApiError::new(422, "weak_password").with_message(texts::weak_password(st.lang())));
+    }
+    let current = body.current.filter(|c| !c.is_empty());
+    if current.is_some() || needs_current_password(ip) {
+        // conta como tentativa de entrada: a sessão não vira um jeito de adivinhar a senha
+        if st.hub.login_blocked(ip, "password", now_ms()) {
+            return Err(throttled(&st));
+        }
+        let db = st.db.clone();
+        let given = current.unwrap_or_default();
+        let ok = tokio::task::spawn_blocking(move || db.verify_owner_password(&given))
+            .await
+            .map_err(|_| ApiError::new(500, "internal"))??;
+        if !ok {
+            let _ = failed(&st, ip, "password")?;
+            return Err(ApiError::new(403, "wrong_password").with_message(texts::wrong_password(st.lang())));
+        }
+    }
+    let db = st.db.clone();
+    let (new, keep) = (body.password, session.token);
+    tokio::task::spawn_blocking(move || db.set_owner_password(&new, &keep))
+        .await
+        .map_err(|_| ApiError::new(500, "internal"))??;
+    st.db.log_event("password_changed", None, None, json!({ "from": ip.to_string() }), now_ms())?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
 struct LocalBody {
     secret: String,
 }
@@ -180,4 +231,19 @@ async fn set_lang(
         st.hub.publish(crate::state::RoomEvent::RoomUpdated { room_id: st.db.ensure_default_room(now)?.id });
     }
     Ok(Json(json!({ "lang": lang.code() })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::needs_current_password;
+
+    #[test]
+    fn only_the_hub_machine_changes_the_password_without_the_current_one() {
+        for local in ["127.0.0.1", "::1", "::ffff:127.0.0.1"] {
+            assert!(!needs_current_password(local.parse().unwrap()), "{local}");
+        }
+        for remote in ["100.64.0.5", "192.168.1.10", "fd7a:115c:a1e0::5"] {
+            assert!(needs_current_password(remote.parse().unwrap()), "{remote}");
+        }
+    }
 }

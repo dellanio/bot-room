@@ -22,6 +22,8 @@
 .setting h2 { font-size: 1rem; margin: 0; }
 .setting > div { display: grid; gap: 0.25rem; min-width: 0; justify-items: start; }
 .setting-value { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+.setting-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+.password-form { max-width: 24rem; }
 .credit { padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.8125rem; text-align: center; }
 .empty { padding: 2rem 1rem; text-align: center; color: var(--text-2); background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: var(--r-card); }
 .form-panel { display: grid; gap: 0.875rem; padding: 1rem; background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: var(--r-card); }

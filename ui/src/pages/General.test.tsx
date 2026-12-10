@@ -6,12 +6,18 @@ import { t } from "../strings";
 import { Providers, fakeFetch, json } from "../test-utils";
 import { Manage } from "./Manage";
 
-function server(status = 200) {
+const WEB = "http://meu-pc.tail1a2b3c.ts.net:8780";
+
+/** `local`: a página foi aberta na própria máquina do servidor. `refuse`: resposta da troca de senha. */
+function server(status = 200, local = true, refuse?: { status: number; error: string; message?: string }) {
   return fakeFetch((c) => {
-    if (c.method === "GET" && c.url === "/api/v1/about") return status === 200 ? json({ version: "0.3.2" }) : json({ error: "internal" }, status);
+    if (c.method === "GET" && c.url === "/api/v1/about") return status === 200 ? json({ version: "0.3.2", web_url: WEB, local }) : json({ error: "internal" }, status);
+    if (c.method === "PUT" && c.url === "/api/v1/password") return refuse ? json({ error: refuse.error, message: refuse.message }, refuse.status) : new Response(null, { status: 204 });
     return undefined;
   });
 }
+
+const passwordForm = () => within(screen.getByRole("region", { name: t.general.password }));
 
 function show() {
   render(
@@ -112,6 +118,65 @@ describe("aba Geral", () => {
     expect(open.closest("section")?.querySelector("code")).toBeNull();
     await user.click(open);
     expect(asked.at(-1)).toBe("https://app.botroom.invalid/open-data");
+  });
+
+  it("mostra o endereço do chat na web e um botão que o abre no navegador", async () => {
+    server();
+    show();
+    const section = within(await screen.findByRole("region", { name: t.general.web }));
+    expect(await section.findByText(WEB)).toBeInTheDocument();
+    const open = section.getByRole("link", { name: t.general.webOpen });
+    expect(open).toHaveAttribute("href", WEB);
+    expect(open).toHaveAttribute("target", "_blank");
+    expect(section.getByRole("button", { name: t.common.copy })).toBeInTheDocument();
+  });
+
+  it("na máquina do servidor, troca a senha sem pedir a atual", async () => {
+    const s = server();
+    const user = userEvent.setup();
+    show();
+    await screen.findByText("0.3.2");
+    const form = passwordForm();
+    expect(form.queryByLabelText(t.general.passwordCurrent)).toBeNull();
+    await user.type(form.getByLabelText(t.general.passwordNew), "senha-nova-123");
+    await user.type(form.getByLabelText(t.general.passwordConfirm), "senha-nova-123");
+    await user.click(form.getByRole("button", { name: t.general.passwordChange }));
+    expect(await form.findByText(t.general.passwordChanged)).toBeInTheDocument();
+    expect(s.wrote()).toEqual([{ method: "PUT", url: "/api/v1/password", body: { password: "senha-nova-123" } }]);
+    // os campos esvaziam: a senha não fica na tela
+    expect(form.getByLabelText(t.general.passwordNew)).toHaveValue("");
+  });
+
+  it("de outra máquina, pede a senha atual e mostra quando ela está errada", async () => {
+    const s = server(200, false, { status: 403, error: "wrong_password", message: "A senha atual está incorreta." });
+    const user = userEvent.setup();
+    show();
+    await screen.findByText("0.3.2");
+    const form = passwordForm();
+    await user.type(form.getByLabelText(t.general.passwordCurrent), "errada123");
+    await user.type(form.getByLabelText(t.general.passwordNew), "senha-nova-123");
+    await user.type(form.getByLabelText(t.general.passwordConfirm), "senha-nova-123");
+    await user.click(form.getByRole("button", { name: t.general.passwordChange }));
+    expect(await form.findByRole("alert")).toHaveTextContent("A senha atual está incorreta.");
+    expect(s.wrote()[0]?.body).toEqual({ current: "errada123", password: "senha-nova-123" });
+    expect(form.queryByText(t.general.passwordChanged)).toBeNull();
+  });
+
+  it("não manda senha curta nem confirmação diferente", async () => {
+    const s = server();
+    const user = userEvent.setup();
+    show();
+    await screen.findByText("0.3.2");
+    const form = passwordForm();
+    await user.type(form.getByLabelText(t.general.passwordNew), "curta");
+    await user.type(form.getByLabelText(t.general.passwordConfirm), "curta");
+    await user.click(form.getByRole("button", { name: t.general.passwordChange }));
+    expect(form.getByRole("alert")).toHaveTextContent(t.general.passwordShort);
+    await user.clear(form.getByLabelText(t.general.passwordNew));
+    await user.type(form.getByLabelText(t.general.passwordNew), "senha-nova-123");
+    await user.click(form.getByRole("button", { name: t.general.passwordChange }));
+    expect(form.getByRole("alert")).toHaveTextContent(t.general.passwordMismatch);
+    expect(s.wrote()).toEqual([]);
   });
 
   it("sem resposta do servidor, avisa e ainda mostra o resto", async () => {

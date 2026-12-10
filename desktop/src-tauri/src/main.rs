@@ -180,9 +180,9 @@ fn main() {
                     }
                     Nav::Deny => false,
                 })
-                // links que pedem janela nova (como o de baixar o Tailscale) vão para o navegador
+                // links que pedem janela nova (baixar o Tailscale, abrir o chat na web) vão para o navegador
                 .on_new_window(move |url, _features| {
-                    if classify_navigation(url.as_str(), port) == Nav::External {
+                    if panel::opens_in_browser(url.as_str(), port) {
                         open_outside(&url);
                     }
                     NewWindowResponse::Deny

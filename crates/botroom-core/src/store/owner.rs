@@ -78,6 +78,19 @@ impl Db {
         Ok(constant_time_eq(&derive(password, &salt)?, &hash))
     }
 
+    /// Troca a senha do painel e encerra as outras sessões: só continua dentro
+    /// quem pediu a troca (`keep_session` é o token em claro dessa sessão).
+    pub fn set_owner_password(&self, password: &str, keep_session: &str) -> Result<()> {
+        let stored = hash_password(password)?;
+        self.with(|c| {
+            let tx = c.transaction()?;
+            config_set(&tx, "owner_password", &stored)?;
+            tx.execute("DELETE FROM sessions WHERE token_hash <> ?1", [hash_token(keep_session)])?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
     /// Cria uma sessão do painel, válida por 30 dias. Devolve o token em claro.
     pub fn create_session(&self, now: i64) -> Result<String> {
         let token = new_token();

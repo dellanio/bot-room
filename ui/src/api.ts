@@ -50,6 +50,8 @@ export const api = {
   setup: (name: string, handle: string, password: string) =>
     call<Member>("POST", "/api/v1/setup", { name, handle, password }),
   login: (password: string) => call<{ ok: boolean }>("POST", "/api/v1/session", { password }),
+  /** `current` só é exigida de outra máquina. Encerra as outras sessões. */
+  changePassword: (password: string, current?: string) => call<void>("PUT", "/api/v1/password", current ? { current, password } : { password }),
   logout: () => call<void>("DELETE", "/api/v1/session"),
   me: () => call<Member>("GET", "/api/v1/me"),
 

@@ -143,6 +143,10 @@ export interface Diag {
 /** O aplicativo instalado (`/api/v1/about`). */
 export interface About {
   version: string;
+  /** O endereço que abre o painel num navegador, de qualquer aparelho da rede. */
+  web_url: string;
+  /** A página foi aberta na própria máquina do servidor: trocar a senha dispensa a atual. */
+  local: boolean;
 }
 
 export interface InviteResult {

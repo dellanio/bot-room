@@ -165,6 +165,17 @@ pub fn classify_navigation(url: &str, port: u16) -> Nav {
     }
 }
 
+/// Um link que pede janela nova deve abrir no navegador do sistema? Vale para
+/// endereços de fora e para o próprio hub ("Abrir chat na web"); nunca para a
+/// tela local do painel nem para os endereços de mentira.
+pub fn opens_in_browser(url: &str, port: u16) -> bool {
+    match classify_navigation(url, port) {
+        Nav::External => true,
+        Nav::Allow => url.starts_with("http://127.0.0.1:"),
+        _ => false,
+    }
+}
+
 /// Cliente HTTP mínimo, só para `127.0.0.1`.
 pub struct LocalHttp;
 
@@ -310,6 +321,17 @@ mod tests {
         let dir = dir_with_secret(Some("x"));
         let http = Fake::new(true, Some("a b&c#d"));
         assert_eq!(resolve_entry(dir.path(), &http), Entry::Enter("http://127.0.0.1:8780/enter?ticket=a%20b%26c%23d".into()));
+    }
+
+    #[test]
+    fn new_window_links_go_to_the_system_browser() {
+        let port = 8780;
+        for yes in ["https://tailscale.com/download", "http://meu-pc.tail1a2b3c.ts.net:8780/", "http://127.0.0.1:8780/", "https://x.com/dellanioz"] {
+            assert!(opens_in_browser(yes, port), "{yes}");
+        }
+        for no in ["http://tauri.localhost/index.html", "tauri://localhost/index.html", "about:blank", "https://app.botroom.invalid/open-data", "https://retry.botroom.invalid/", "file:///C:/x", "javascript:alert(1)"] {
+            assert!(!opens_in_browser(no, port), "{no}");
+        }
     }
 
     #[test]
