@@ -37,9 +37,10 @@
 
 :root[data-theme="obsidian-violet"] {
   --bg-app: #09090B;
-  --bg-panel: rgba(18, 18, 22, 0.82);
-  --bg-elevated: rgba(28, 28, 34, 0.88);
-  --border-subtle: rgba(255, 255, 255, 0.07);
+  /* vidro: os painéis são um véu escuro sobre o brilho violeta do fundo */
+  --bg-panel: rgba(18, 18, 22, 0.44);
+  --bg-elevated: rgba(167, 139, 250, 0.07);
+  --border-subtle: rgba(196, 181, 253, 0.13);
   --text-primary: #F4F4F5;
   --text-secondary: #A1A1AA;
   --accent: #7C5CF6;
@@ -55,14 +56,23 @@
   --text-3: #85858F;
   --solid: #121216;
   --solid-raised: #1C1C22;
-  --surface: #0F0F12;
-  --tabbar: #09090B;
-  --bar: rgba(11, 11, 14, 0.82);
+  --surface: rgba(12, 12, 16, 0.42);
+  --tabbar: rgba(7, 7, 10, 0.4);
+  --bar: rgba(11, 11, 14, 0.55);
   --primary-bg: #6D4AE8;
   --primary-bg-hover: #7C5CF6;
-  --orb-1: rgba(124, 92, 246, 0.2);
-  --orb-2: rgba(88, 60, 200, 0.16);
-  --orb-3: rgba(113, 113, 122, 0.18);
+  --orb-1: rgba(124, 92, 246, 0.6);
+  --orb-2: rgba(192, 80, 220, 0.4);
+  --orb-3: rgba(79, 70, 229, 0.45);
+
+  --theme-blur: blur(24px) saturate(150%);
+  --glass-highlight: rgba(221, 210, 255, 0.16);
+  --orb-opacity: 0.5;
+  --aurora:
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(109, 74, 232, 0.3), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 88% 12%, rgba(192, 80, 220, 0.2), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 78% 96%, rgba(79, 70, 229, 0.24), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 8% 8%, rgba(139, 92, 246, 0.26), transparent 70%);
 }
 
 :root[data-theme="graphite-moss"] {
