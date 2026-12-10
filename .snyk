@@ -1,0 +1,7 @@
+# Snyk (https://snyk.io) policy file
+# Os arquivos de tradução só têm textos de tela. O Snyk Code confunde os
+# rótulos sobre senha com senhas escritas no código (falso positivo).
+version: v1.25.0
+exclude:
+  code:
+    - ui/src/i18n/**
