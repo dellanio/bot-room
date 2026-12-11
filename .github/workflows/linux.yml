@@ -83,4 +83,4 @@ jobs:
           name: BotRoom-Linux-x86_64
           path: dist/linux/
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
