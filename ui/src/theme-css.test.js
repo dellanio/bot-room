@@ -97,3 +97,12 @@ it("o Graphite & Moss tem a névoa de floresta atrás dos painéis, que some jun
   // o brilho desligado e o pedido de menos transparência escondem .orbs inteiro, e a névoa vai junto
   expect(base).toMatch(/html\[data-glow="off"\] \.orbs \{ display: none; \}/);
 });
+
+it("na aba Geral os botões de uma linha ficam lado a lado, não empilhados", () => {
+  const manage = readFileSync(join(styles, "manage.css"), "utf8");
+  // ".setting > div" é grade e vence ".setting-actions" sozinho: a regra dos botões precisa do mesmo peso
+  expect(manage).toMatch(/\.setting > \.setting-actions\s*\{[^}]*display:\s*flex;[^}]*\}/);
+  expect(manage).not.toMatch(/^\.setting-actions\s*\{/m);
+  // no celular os botões descem para baixo do texto em vez de espremê-lo
+  expect(manage).toMatch(/@media \(max-width: 34rem\) \{\s*\.setting > \.setting-actions\s*\{[^}]*grid-column:\s*1 \/ -1;/);
+});
