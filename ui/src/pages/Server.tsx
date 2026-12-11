@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { LanguageField } from "../components/LanguageField";
 import { NetworkEditor } from "../components/NetworkEditor";
 import { Check, Icon, Spinner } from "../components/ui";
 import { useApp } from "../context";
@@ -132,10 +131,6 @@ export function Server() {
           <p className="muted">{t.net.intro}</p>
         </div>
         <NetworkEditor onChange={probeQuietly} />
-      </section>
-
-      <section className="section">
-        <LanguageField />
       </section>
 
       <section className="section session">

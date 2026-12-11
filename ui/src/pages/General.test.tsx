@@ -186,4 +186,25 @@ describe("aba Geral", () => {
     expect(screen.getByRole("switch", { name: t.general.autostart })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "@dellanioz" })).toBeInTheDocument();
   });
+
+  it("o idioma é escolhido aqui, e a troca vai para o servidor", async () => {
+    const hub = server();
+    show();
+    const select = await screen.findByRole("combobox", { name: t.lang.label });
+    await userEvent.selectOptions(select, "es");
+    await waitFor(() => expect(hub.calls.some((c) => c.method === "PUT" && c.url === "/api/v1/lang")).toBe(true));
+  });
+
+  it("a aba Servidor não repete o campo de idioma", async () => {
+    server();
+    render(
+      <Providers path="/servidor">
+        <Routes>
+          <Route path="/servidor" element={<Manage tab="server" />} />
+        </Routes>
+      </Providers>,
+    );
+    await screen.findByRole("heading", { name: t.manage.session });
+    expect(screen.queryByRole("combobox", { name: t.lang.label })).not.toBeInTheDocument();
+  });
 });

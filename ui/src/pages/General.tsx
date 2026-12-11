@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
+import { LanguageField } from "../components/LanguageField";
 import { Icon } from "../components/ui";
 import { desktop, inDesktop, useAutostart } from "../desktop";
 import { t } from "../strings";
@@ -130,6 +131,10 @@ export function General() {
           disabled={autostart === null}
           onClick={() => desktop.setAutostart(!autostart)}
         />
+      </section>
+
+      <section className="section">
+        <LanguageField />
       </section>
 
       <section className="section setting" aria-labelledby="web-title">
