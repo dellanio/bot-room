@@ -71,6 +71,20 @@ Var BotRoomText
   ${EndIf}
 !macroend
 
+; ---- Bots que escutam nesta máquina --------------------------------------
+; Um bot ligado por "botroom-hub listen" roda o mesmo botroom-hub.exe do
+; serviço e segura o arquivo aberto: com ele no ar a cópia falha no meio.
+; Depois de parar o serviço, encerra o que sobrou rodando a partir desta
+; pasta, e só desta: uma cópia do hub em outro lugar não é tocada. Quem
+; mantém o bot ligado (uma tarefa agendada, um vigia) o reabre sozinho, já
+; com o arquivo novo.
+!macro BOTROOM_CLOSE_HUB
+  !insertmacro BOTROOM_TEXT "Closing the bots listening on this computer..." "Encerrando os bots que escutam neste computador..." "Cerrando los bots que escuchan en este equipo..." "正在关闭在此电脑上监听的机器人..."
+  DetailPrint "$BotRoomText"
+  nsExec::ExecToLog `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "$$i = @(Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -eq '$INSTDIR\botroom-hub.exe' } | ForEach-Object { $$_.ProcessId }); if ($$i) { Stop-Process -Id $$i -Force -ErrorAction SilentlyContinue; Wait-Process -Id $$i -Timeout 10 -ErrorAction SilentlyContinue }"`
+  Pop $0
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
   ; Reinstalação por cima: o serviço precisa soltar o arquivo antes da cópia.
   ${If} ${FileExists} "$INSTDIR\botroom-hub.exe"
@@ -84,6 +98,7 @@ Var BotRoomText
       !insertmacro BOTROOM_TEXT "The BotRoom service did not stop." "O serviço BotRoom não parou." "El servicio BotRoom no se detuvo." "BotRoom 服务没有停止。"
       Abort "$BotRoomText"
     ${EndIf}
+    !insertmacro BOTROOM_CLOSE_HUB
   ${EndIf}
 !macroend
 
@@ -104,6 +119,7 @@ Var BotRoomText
     ; atualização: só solta os arquivos, os dados e o serviço continuam
     nsExec::ExecToLog '"$INSTDIR\botroom-hub.exe" service stop'
     Pop $0
+    !insertmacro BOTROOM_CLOSE_HUB
   ${Else}
     !insertmacro BOTROOM_TEXT "Also delete BotRoom's rooms, messages and settings?$\r$\n$\r$\nChoose No to keep everything: if you reinstall later, the room comes back as it was." "Apagar também as salas, mensagens e configurações do BotRoom?$\r$\n$\r$\nEscolha Não para manter tudo: se você reinstalar depois, a sala volta como estava." "¿Borrar también las salas, los mensajes y la configuración de BotRoom?$\r$\n$\r$\nElige No para conservarlo todo: si lo reinstalas después, la sala vuelve como estaba." "是否同时删除 BotRoom 的房间、消息和设置？$\r$\n$\r$\n选择“否”可保留全部内容：以后重新安装时，房间会恢复原样。"
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$BotRoomText" /SD IDNO IDYES botroom_purge
@@ -118,5 +134,7 @@ Var BotRoomText
       nsExec::ExecToLog '"$INSTDIR\botroom-hub.exe" service uninstall --purge-data'
       Pop $0
     botroom_removed:
+    ; o serviço já saiu; um bot ainda escutando impediria apagar o botroom-hub.exe
+    !insertmacro BOTROOM_CLOSE_HUB
   ${EndIf}
 !macroend
