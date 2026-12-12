@@ -1,5 +1,6 @@
 /*
- * Os cinco temas. Cada bloco traz as cores escolhidas pelo dono e, abaixo
+ * Os cinco temas. Todos são vidro, menos o Graphite & Moss, que tem a névoa de floresta.
+ * Cada bloco traz as cores escolhidas pelo dono e, abaixo
  * delas, as que o painel deriva para o mesmo tema. O tema muda só o entorno:
  * fundos, textos, foco, controles, a bolha do dono e o botão principal. As
  * cores dos fabricantes de bots não passam por aqui.
@@ -9,9 +10,10 @@
  */
 :root[data-theme="obsidian-amber"] {
   --bg-app: #0A0B0D;
-  --bg-panel: rgba(20, 22, 26, 0.78);
-  --bg-elevated: rgba(30, 33, 39, 0.85);
-  --border-subtle: rgba(255, 255, 255, 0.08);
+  /* vidro: os painéis são um véu escuro sobre o brilho âmbar do fundo */
+  --bg-panel: rgba(20, 22, 26, 0.44);
+  --bg-elevated: rgba(253, 230, 138, 0.06);
+  --border-subtle: rgba(253, 230, 138, 0.12);
   --text-primary: #F3F4F6;
   --text-secondary: #9CA3AF;
   --accent: #F0B938;
@@ -27,19 +29,29 @@
   --text-3: #8A919E;
   --solid: #14161A;
   --solid-raised: #1E2127;
-  --surface: #111317;
-  --tabbar: #0A0B0D;
-  --bar: rgba(12, 13, 16, 0.8);
-  --orb-1: rgba(240, 185, 56, 0.2);
-  --orb-2: rgba(180, 110, 40, 0.18);
-  --orb-3: rgba(120, 113, 108, 0.2);
+  --surface: rgba(14, 15, 18, 0.42);
+  --tabbar: rgba(8, 9, 11, 0.4);
+  --bar: rgba(12, 13, 16, 0.55);
+  --orb-1: rgba(240, 185, 56, 0.5);
+  --orb-2: rgba(234, 88, 12, 0.36);
+  --orb-3: rgba(180, 110, 40, 0.42);
+
+  --theme-blur: blur(24px) saturate(150%);
+  --glass-highlight: rgba(255, 236, 190, 0.16);
+  --orb-opacity: 0.5;
+  --aurora:
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(217, 149, 32, 0.22), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 88% 12%, rgba(234, 88, 12, 0.16), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 78% 96%, rgba(180, 110, 40, 0.2), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 8% 8%, rgba(240, 185, 56, 0.2), transparent 70%);
 }
 
 :root[data-theme="obsidian-violet"] {
   --bg-app: #09090B;
-  --bg-panel: rgba(18, 18, 22, 0.82);
-  --bg-elevated: rgba(28, 28, 34, 0.88);
-  --border-subtle: rgba(255, 255, 255, 0.07);
+  /* vidro: os painéis são um véu escuro sobre o brilho violeta do fundo */
+  --bg-panel: rgba(18, 18, 22, 0.44);
+  --bg-elevated: rgba(167, 139, 250, 0.07);
+  --border-subtle: rgba(196, 181, 253, 0.13);
   --text-primary: #F4F4F5;
   --text-secondary: #A1A1AA;
   --accent: #7C5CF6;
@@ -55,14 +67,23 @@
   --text-3: #85858F;
   --solid: #121216;
   --solid-raised: #1C1C22;
-  --surface: #0F0F12;
-  --tabbar: #09090B;
-  --bar: rgba(11, 11, 14, 0.82);
+  --surface: rgba(12, 12, 16, 0.42);
+  --tabbar: rgba(7, 7, 10, 0.4);
+  --bar: rgba(11, 11, 14, 0.55);
   --primary-bg: #6D4AE8;
   --primary-bg-hover: #7C5CF6;
-  --orb-1: rgba(124, 92, 246, 0.2);
-  --orb-2: rgba(88, 60, 200, 0.16);
-  --orb-3: rgba(113, 113, 122, 0.18);
+  --orb-1: rgba(124, 92, 246, 0.6);
+  --orb-2: rgba(192, 80, 220, 0.4);
+  --orb-3: rgba(79, 70, 229, 0.45);
+
+  --theme-blur: blur(24px) saturate(150%);
+  --glass-highlight: rgba(221, 210, 255, 0.16);
+  --orb-opacity: 0.5;
+  --aurora:
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(109, 74, 232, 0.3), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 88% 12%, rgba(192, 80, 220, 0.2), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 78% 96%, rgba(79, 70, 229, 0.24), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 8% 8%, rgba(139, 92, 246, 0.26), transparent 70%);
 }
 
 :root[data-theme="graphite-moss"] {
@@ -142,8 +163,9 @@
 :root[data-theme="porcelain-glass"] {
   color-scheme: light;
   --bg-app: #EEF1F5;
-  --bg-panel: rgba(255, 255, 255, 0.74);
-  --bg-elevated: rgba(255, 255, 255, 0.92);
+  /* vidro claro: os painéis são um véu branco sobre o brilho suave do fundo */
+  --bg-panel: rgba(255, 255, 255, 0.5);
+  --bg-elevated: rgba(255, 255, 255, 0.58);
   --border-subtle: rgba(15, 23, 42, 0.09);
   --text-primary: #111827;
   --text-secondary: #4B5563;
@@ -160,12 +182,20 @@
   --text-3: #5F6876;
   --solid: #FFFFFF;
   --solid-raised: #FFFFFF;
-  --surface: #F8FAFC;
-  --tabbar: #E4E8EE;
-  --bar: rgba(255, 255, 255, 0.8);
-  --orb-1: rgba(148, 163, 184, 0.45);
-  --orb-2: rgba(15, 118, 110, 0.14);
-  --orb-3: rgba(203, 213, 225, 0.6);
+  --surface: rgba(248, 250, 252, 0.4);
+  --tabbar: rgba(228, 232, 238, 0.5);
+  --bar: rgba(255, 255, 255, 0.6);
+  --orb-1: rgba(45, 212, 191, 0.55);
+  --orb-2: rgba(129, 140, 248, 0.45);
+  --orb-3: rgba(15, 118, 110, 0.35);
+
+  --theme-blur: blur(24px) saturate(150%);
+  --orb-opacity: 0.6;
+  --aurora:
+    radial-gradient(ellipse 55% 50% at 50% 42%, rgba(45, 212, 191, 0.2), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 88% 12%, rgba(129, 140, 248, 0.2), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 78% 96%, rgba(14, 165, 233, 0.16), transparent 70%),
+    radial-gradient(ellipse 40% 45% at 8% 8%, rgba(15, 118, 110, 0.18), transparent 70%);
 
   /* no claro, os avisos precisam de tinta escura para manter o contraste */
   --well: rgba(15, 23, 42, 0.045);

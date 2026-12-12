@@ -9,11 +9,11 @@ const themes = readFileSync(join(styles, "themes.css"), "utf8");
 
 /** Os valores pedidos pelo dono para cada tema. */
 const SPEC = {
-  "obsidian-amber": { "--bg-app": "#0A0B0D", "--bg-panel": "rgba(20, 22, 26, 0.78)", "--text-primary": "#F3F4F6", "--accent": "#F0B938", "--accent-hover": "#F5C75B", "--accent-fg": "#0A0B0D", "--host-bubble-bg": "#F0B938", "--host-bubble-fg": "#0A0B0D", "--status-online": "#34D399" },
-  "obsidian-violet": { "--bg-app": "#09090B", "--bg-panel": "rgba(18, 18, 22, 0.82)", "--text-primary": "#F4F4F5", "--accent": "#7C5CF6", "--accent-hover": "#9378FA", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#6D4AE8", "--host-bubble-fg": "#FFFFFF", "--status-online": "#34D399" },
+  "obsidian-amber": { "--bg-app": "#0A0B0D", "--bg-panel": "rgba(20, 22, 26, 0.44)", "--text-primary": "#F3F4F6", "--accent": "#F0B938", "--accent-hover": "#F5C75B", "--accent-fg": "#0A0B0D", "--host-bubble-bg": "#F0B938", "--host-bubble-fg": "#0A0B0D", "--status-online": "#34D399" },
+  "obsidian-violet": { "--bg-app": "#09090B", "--bg-panel": "rgba(18, 18, 22, 0.44)", "--text-primary": "#F4F4F5", "--accent": "#7C5CF6", "--accent-hover": "#9378FA", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#6D4AE8", "--host-bubble-fg": "#FFFFFF", "--status-online": "#34D399" },
   "graphite-moss": { "--bg-app": "#0B0E0D", "--bg-panel": "rgba(20, 25, 23, 0.58)", "--text-primary": "#E8E6DF", "--accent": "#8FA876", "--accent-hover": "#A1B989", "--accent-fg": "#0B0E0D", "--host-bubble-bg": "#E8E6DF", "--host-bubble-fg": "#0B0E0D", "--status-online": "#6EE7B7" },
   "midnight-cobalt": { "--bg-app": "#090C12", "--bg-panel": "rgba(18, 24, 36, 0.4)", "--text-primary": "#F1F5F9", "--accent": "#4F8CFF", "--accent-hover": "#6BA0FF", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#3B82F6", "--host-bubble-fg": "#FFFFFF", "--status-online": "#4ADE80" },
-  "porcelain-glass": { "--bg-app": "#EEF1F5", "--bg-panel": "rgba(255, 255, 255, 0.74)", "--text-primary": "#111827", "--accent": "#0F766E", "--accent-hover": "#0D9488", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#0F766E", "--host-bubble-fg": "#FFFFFF", "--status-online": "#10B981" },
+  "porcelain-glass": { "--bg-app": "#EEF1F5", "--bg-panel": "rgba(255, 255, 255, 0.5)", "--text-primary": "#111827", "--accent": "#0F766E", "--accent-hover": "#0D9488", "--accent-fg": "#FFFFFF", "--host-bubble-bg": "#0F766E", "--host-bubble-fg": "#FFFFFF", "--status-online": "#10B981" },
 };
 
 function block(id) {
@@ -89,6 +89,28 @@ it("o Midnight Cobalt é vidro: painéis e conversa deixam o brilho do fundo pas
   expect(own).toMatch(/--aurora:\s*radial-gradient/);
   expect(readFileSync(join(styles, "base.css"), "utf8")).toContain("background: var(--aurora, none);");
   expect(readFileSync(join(styles, "controls.css"), "utf8")).toContain("background: var(--primary-bg, var(--accent));");
+});
+
+it("todo tema é vidro, menos o Graphite & Moss: superfícies translúcidas, desfoque forte e luz ambiente própria", () => {
+  for (const id of ["obsidian-amber", "obsidian-violet", "porcelain-glass"]) {
+    const css = block(id);
+    // nada opaco nas superfícies grandes: uma cor em hexadecimal taparia os orbes
+    for (const name of ["--bg-panel", "--bg-elevated", "--surface", "--tabbar", "--bar"]) expect(css, `${id} ${name}`).toMatch(new RegExp(`${name}:\\s*rgba\\(`));
+    // véu fino: com mais de meio de opacidade o painel volta a parecer chapado
+    const alpha = Number(/--bg-panel:\s*rgba\([^)]*,\s*([\d.]+)\)/.exec(css)?.[1]);
+    expect(alpha, id).toBeLessThanOrEqual(0.5);
+    expect(css, id).toMatch(/--theme-blur:\s*blur\(24px\)/);
+    expect(css, id).toMatch(/--aurora:\s*radial-gradient/);
+    // quem pede menos transparência continua com as superfícies opacas
+    expect(css, id).toMatch(/--solid:\s*#[0-9A-F]{6};/i);
+    // o degradê no botão principal é só do Midnight Cobalt
+    expect(css, id).not.toMatch(/--primary-bg:\s*linear-gradient/);
+  }
+  expect(block("obsidian-violet")).toMatch(/--primary-bg:\s*#6D4AE8;/);
+  // o Graphite & Moss fica como está: a névoa de floresta faz o papel do vidro
+  const moss = block("graphite-moss");
+  expect(moss).not.toContain("--theme-blur");
+  expect(moss).not.toContain("--aurora");
 });
 
 it("o Graphite & Moss tem a névoa de floresta atrás dos painéis, que some junto com o brilho ambiente", () => {
