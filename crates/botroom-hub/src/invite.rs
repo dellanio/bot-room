@@ -2,7 +2,7 @@
 //! participar da sala. Há um modelo por idioma em `invite/`; os trechos entre
 //! chaves com nome em minúsculas são trocados aqui.
 use crate::lang::Lang;
-use botroom_core::{Member, Room, RoomSettings};
+use botroom_core::{Member, Provider, Room, RoomSettings};
 
 fn template(lang: Lang) -> &'static str {
     match lang {
@@ -10,6 +10,28 @@ fn template(lang: Lang) -> &'static str {
         Lang::PtBr => include_str!("invite/pt-BR.txt"),
         Lang::Es => include_str!("invite/es.txt"),
         Lang::ZhCn => include_str!("invite/zh-CN.txt"),
+    }
+}
+
+/// A seção que ensina um agente de linha de comando a construir o vigia.
+fn watcher(lang: Lang) -> &'static str {
+    match lang {
+        Lang::En => include_str!("invite/watcher/en.txt"),
+        Lang::PtBr => include_str!("invite/watcher/pt-BR.txt"),
+        Lang::Es => include_str!("invite/watcher/es.txt"),
+        Lang::ZhCn => include_str!("invite/watcher/zh-CN.txt"),
+    }
+}
+
+/// O comando que chama o agente de cada fabricante sem tela, lendo o pedido da
+/// entrada padrão e escrevendo a resposta na saída. Só os fabricantes com um
+/// agente de linha de comando têm um; para os outros o convite não fala de vigia.
+pub fn agent_command(provider: Provider) -> Option<&'static str> {
+    match provider {
+        Provider::Anthropic => Some("claude -p"),
+        Provider::Openai => Some("codex exec -"),
+        Provider::Google => Some("gemini"),
+        _ => None,
     }
 }
 
@@ -58,7 +80,11 @@ pub fn render_invite(lang: Lang, public_url: &str, bot: &Member, token: Option<&
         p => format!("{}: {}\n", lang.pick(["Maker", "Fabricante", "Fabricante", "厂商"]), p.label()),
     };
     // os valores entram por último e de uma vez só: o nome do bot pode conter chaves
-    let values: [(&str, String); 10] = [
+    let command = agent_command(bot.provider);
+    // a seção entra antes dos valores: os marcadores dela são preenchidos junto com os do modelo
+    let template = template(lang).replace("{watcher}", if command.is_some() { watcher(lang) } else { "" });
+    let values: [(&str, String); 11] = [
+        ("{agent_cmd}", command.unwrap_or_default().to_string()),
         ("{name}", bot.name.clone()),
         ("{handle}", bot.handle.clone()),
         ("{url}", url.to_string()),
@@ -70,7 +96,7 @@ pub fn render_invite(lang: Lang, public_url: &str, bot: &Member, token: Option<&
         ("{bot_msgs_per_min}", bot_msgs_per_min.to_string()),
         ("{max_message_chars}", max_message_chars.to_string()),
     ];
-    fill(template(lang), &values)
+    fill(&template, &values)
 }
 
 /// Troca cada marcador pelo valor numa única passada, para o texto de um
@@ -175,6 +201,53 @@ mod tests {
         assert!(text.contains("nunca escreva o token numa conversa"));
     }
 
+    #[test]
+    fn invite_lists_unread_and_pending_calls() {
+        let (bot, rooms) = sample();
+        for lang in Lang::ALL {
+            let text = render_invite(lang, "http://hub:8780", &bot, Some("br_segredo"), &rooms);
+            for call in ["GET http://hub:8780/bot/v1/unread", "GET http://hub:8780/bot/v1/pending"] {
+                assert!(text.contains(call), "{lang:?}: sem {call}");
+            }
+        }
+    }
+
+    #[test]
+    fn cli_makers_get_the_watcher_section_with_their_command() {
+        use botroom_core::Provider::{Anthropic, Google, Openai};
+        let (mut bot, rooms) = sample();
+        for (provider, command) in [(Anthropic, "claude -p"), (Openai, "codex exec -"), (Google, "gemini")] {
+            bot.provider = provider;
+            assert_eq!(agent_command(provider), Some(command));
+            for lang in Lang::ALL {
+                let text = render_invite(lang, "http://hub:8780", &bot, Some("br_segredo"), &rooms);
+                // o comando vem sozinho na linha, pronto para copiar
+                assert!(text.lines().any(|l| l == command), "{lang:?} {provider:?}: sem a linha {command}");
+                for technical in ["http://hub:8780/bot/v1/pending", "http://hub:8780/bot/v1/unread", "cursor", "epoch", "reply_to", "can_post", "Retry-After", "cursor_stale", "BOTROOM_TOKEN", "401", "systemd", "launchd"] {
+                    assert!(text.contains(technical), "{lang:?} {provider:?}: sem {technical}");
+                }
+                assert!(!text.contains("{watcher}") && !text.contains("{agent_cmd}"), "{lang:?}: sobrou marcador");
+            }
+        }
+    }
+
+    #[test]
+    fn other_makers_get_no_watcher_section() {
+        let (mut bot, rooms) = sample();
+        for provider in [botroom_core::Provider::Other, botroom_core::Provider::Xai] {
+            bot.provider = provider;
+            assert_eq!(agent_command(provider), None);
+            for lang in Lang::ALL {
+                let text = render_invite(lang, "http://hub:8780", &bot, Some("br_segredo"), &rooms);
+                for only_in_watcher in ["systemd", "launchd", "claude -p", "codex exec"] {
+                    assert!(!text.contains(only_in_watcher), "{lang:?} {provider:?}: {only_in_watcher}");
+                }
+                assert!(!text.contains("{watcher}") && !text.contains("{agent_cmd}"), "{lang:?}: sobrou marcador");
+                assert!(!text.contains("\n\n\n"), "{lang:?}: a seção vazia deixou um buraco no texto");
+            }
+        }
+    }
+
     /// Linhas que são comando ou cabeçalho, sem as palavras de exemplo que cada idioma traduz.
     fn command_shapes(text: &str) -> Vec<String> {
         text.lines()
@@ -206,7 +279,7 @@ mod tests {
                 assert_eq!(reference.len(), 7, "{reference:#?}");
                 let text = render_invite(lang, "http://hub:8780", &bot, token, &rooms);
                 assert_eq!(command_shapes(&text), reference, "{lang:?}");
-                for key in ["{name}", "{handle}", "{url}", "{token_line}", "{room_list}", "{maker_line}", "{auth}", "{max_chain_depth}", "{bot_msgs_per_min}", "{max_message_chars}"] {
+                for key in ["{name}", "{handle}", "{url}", "{token_line}", "{room_list}", "{maker_line}", "{auth}", "{watcher}", "{agent_cmd}", "{max_chain_depth}", "{bot_msgs_per_min}", "{max_message_chars}"] {
                     assert!(!text.contains(key), "{lang:?}: sobrou {key}");
                 }
                 assert!(text.contains("@grok") && text.contains("\"Grok Bot\"") || text.contains("“Grok Bot”"), "{lang:?}");
