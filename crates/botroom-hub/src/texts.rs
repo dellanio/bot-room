@@ -451,6 +451,15 @@ pub fn weak_password(l: Lang) -> &'static str {
     ])
 }
 
+pub fn wrong_password(l: Lang) -> &'static str {
+    l.pick([
+        "The current password is wrong.",
+        "A senha atual está incorreta.",
+        "La contraseña actual es incorrecta.",
+        "当前密码不正确。",
+    ])
+}
+
 pub fn too_many_attempts(l: Lang) -> &'static str {
     l.pick([
         "Too many wrong attempts. Wait a minute and try again.",

@@ -8,13 +8,14 @@ mod panel;
 mod texts;
 mod update;
 
-use panel::{classify_navigation, resolve_entry, Entry, Http, LocalHttp, Nav};
+use panel::{classify_navigation, resolve_entry, Action, Entry, Http, LocalHttp, Nav};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 const WINDOW: &str = "main";
 const TRAY: &str = "botroom";
@@ -64,6 +65,30 @@ fn show_window(app: &AppHandle) {
 
 fn open_outside(url: &Url) {
     let _ = tauri_plugin_opener::open_url(url.as_str(), None::<&str>);
+}
+
+/// Atende um pedido da aba Geral. Roda fora da chamada de navegação, que não
+/// pode esperar, e depois conta à página como ficou o início com o sistema.
+fn run_action(app: &AppHandle, action: Action) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let auto = app.autolaunch();
+        match action {
+            Action::OpenDataDir => {
+                let _ = tauri_plugin_opener::open_path(panel::data_dir(), None::<&str>);
+                return;
+            }
+            Action::Autostart(on) => {
+                let _ = if on { auto.enable() } else { auto.disable() };
+            }
+            Action::State => {}
+        }
+        // relê em vez de confiar no pedido: se o sistema recusou, o interruptor mostra o que valeu
+        let on = auto.is_enabled().unwrap_or(false);
+        if let Some(w) = app.get_webview_window(WINDOW) {
+            let _ = w.eval(panel::state_script(on));
+        }
+    });
 }
 
 /// Mantém a janela no lugar certo: dentro do hub quando ele responde, na tela
@@ -119,6 +144,7 @@ fn main() {
         // abrir de novo só traz a janela que já existe para a frente
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_window(app)))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec![panel::AUTOSTART_ARG])))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let port = panel::hub_port(&panel::data_dir());
@@ -126,15 +152,26 @@ fn main() {
             let (wake_tx, wake_rx) = mpsc::channel::<()>();
 
             let nav_wake = wake_tx.clone();
+            let nav_app = app.handle().clone();
+            // aberto pelo sistema no login, o painel fica na bandeja até o dono chamar
+            let in_tray = panel::started_by_system(std::env::args());
             WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::App("index.html".into()))
                 .title("BotRoom")
                 .inner_size(1360.0, 860.0)
                 .min_inner_size(380.0, 560.0)
-                .initialization_script(format!("window.__BOTROOM_PORT = {port}; window.__BOTROOM_LANG = \"{}\";", lang.code()))
+                .visible(!in_tray)
+                .initialization_script(format!(
+                    "window.__BOTROOM_DESKTOP = true; window.__BOTROOM_PORT = {port}; window.__BOTROOM_LANG = \"{}\";",
+                    lang.code()
+                ))
                 .on_navigation(move |url| match classify_navigation(url.as_str(), port) {
                     Nav::Allow => true,
                     Nav::Retry => {
                         let _ = nav_wake.send(());
+                        false
+                    }
+                    Nav::Action(action) => {
+                        run_action(&nav_app, action);
                         false
                     }
                     Nav::External => {
@@ -143,9 +180,9 @@ fn main() {
                     }
                     Nav::Deny => false,
                 })
-                // links que pedem janela nova (como o de baixar o Tailscale) vão para o navegador
+                // links que pedem janela nova (baixar o Tailscale, abrir o chat na web) vão para o navegador
                 .on_new_window(move |url, _features| {
-                    if classify_navigation(url.as_str(), port) == Nav::External {
+                    if panel::opens_in_browser(url.as_str(), port) {
                         open_outside(&url);
                     }
                     NewWindowResponse::Deny

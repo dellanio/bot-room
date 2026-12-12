@@ -5,11 +5,12 @@ import { t } from "../strings";
 import { Appearance } from "./Appearance";
 import { Audit } from "./Audit";
 import { Bots } from "./Bots";
+import { General } from "./General";
 import { Server } from "./Server";
 
-export type ManageTab = "bots" | "audit" | "server" | "appearance";
+export type ManageTab = "general" | "bots" | "audit" | "server" | "appearance";
 
-/** Configurações, abertas pela engrenagem do trilho: bots, registro de atividade, servidor e aparência. */
+/** Configurações, abertas pela engrenagem do trilho: geral, bots, registro de atividade, servidor e aparência. */
 export function Manage({ tab }: { tab: ManageTab }) {
   return (
     <div className="app">
@@ -23,12 +24,13 @@ export function Manage({ tab }: { tab: ManageTab }) {
       <main className="manage">
         <div className="manage-panel glass-panel">
           <nav className="manage-tabs" aria-label={t.manage.sections}>
+            <NavLink to="/geral">{t.manage.general}</NavLink>
             <NavLink to="/bots">{t.nav.bots}</NavLink>
             <NavLink to="/config">{t.manage.audit}</NavLink>
             <NavLink to="/servidor">{t.manage.server}</NavLink>
             <NavLink to="/aparencia">{t.manage.appearance}</NavLink>
           </nav>
-          {tab === "bots" ? <Bots /> : tab === "audit" ? <Audit /> : tab === "server" ? <Server /> : <Appearance />}
+          {tab === "general" ? <General /> : tab === "bots" ? <Bots /> : tab === "audit" ? <Audit /> : tab === "server" ? <Server /> : <Appearance />}
         </div>
       </main>
     </div>

@@ -17,6 +17,19 @@
 .section + .section, .session { padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .session { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .session h2 { font-size: 1rem; margin: 0; }
+/* aba Geral: texto à esquerda, controle ou valor à direita */
+.setting { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; }
+.setting h2 { font-size: 1rem; margin: 0; }
+.setting > div { display: grid; gap: 0.25rem; min-width: 0; justify-items: start; }
+.setting-value { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* precisa do mesmo peso de ".setting > div", que é grade e empilharia os botões */
+.setting > .setting-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; justify-content: flex-end; }
+/* tela estreita: os botões descem para baixo do texto, que fica com a largura toda */
+@media (max-width: 34rem) {
+  .setting > .setting-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}
+.password-form { max-width: 24rem; }
+.credit { padding-top: 1.25rem; border-top: 1px solid var(--line); font-size: 0.8125rem; text-align: center; }
 .empty { padding: 2rem 1rem; text-align: center; color: var(--text-2); background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: var(--r-card); }
 .form-panel { display: grid; gap: 0.875rem; padding: 1rem; background: var(--glass-card); border: 1px solid var(--glass-border); border-radius: var(--r-card); }
 fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }

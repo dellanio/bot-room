@@ -434,3 +434,17 @@ fn bot_provider_is_stored_and_editable() {
     assert_eq!(Provider::ClaudeDuet.label(), "Anthropic");
     assert_eq!(Provider::AgentesChat.label(), "agentes.chat");
 }
+
+#[test]
+fn owner_password_change_keeps_only_the_session_that_asked() {
+    let db = Db::open_in_memory().unwrap();
+    db.setup_owner("Dellanio", "dono", "senha-secreta", T0).unwrap();
+    let mine = db.create_session(T0).unwrap();
+    let other = db.create_session(T0).unwrap();
+    db.set_owner_password("senha-nova-123", &mine).unwrap();
+    assert!(db.verify_owner_password("senha-nova-123").unwrap());
+    assert!(!db.verify_owner_password("senha-secreta").unwrap());
+    // quem sabia a senha antiga em outro aparelho sai; quem trocou continua
+    assert!(db.verify_session(&mine, T0 + 1).unwrap());
+    assert!(!db.verify_session(&other, T0 + 1).unwrap());
+}

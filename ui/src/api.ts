@@ -1,4 +1,4 @@
-import type { AllowedRange, AuditEvent, Diag, InviteResult, Member, Message, NetworkInfo, Provider, Room, RoomSettings } from "./types";
+import type { About, AllowedRange, AuditEvent, Diag, InviteResult, Member, Message, NetworkInfo, Provider, Room, RoomSettings } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -41,6 +41,7 @@ export const api = {
   health: () => call<{ ok: boolean; version: string }>("GET", "/healthz"),
   setupStatus: () => call<{ needs_setup: boolean; public_url: string; lang?: string; langs?: string[] }>("GET", "/api/v1/setup"),
   setLang: (lang: string) => call<{ lang: string }>("PUT", "/api/v1/lang", { lang }),
+  about: () => call<About>("GET", "/api/v1/about"),
   diag: () => call<Diag>("GET", "/api/v1/diag"),
   network: () => call<NetworkInfo>("GET", "/api/v1/network"),
   /** `inviteUrl` ausente não mexe no endereço; vazio volta ao automático. */
@@ -49,6 +50,8 @@ export const api = {
   setup: (name: string, handle: string, password: string) =>
     call<Member>("POST", "/api/v1/setup", { name, handle, password }),
   login: (password: string) => call<{ ok: boolean }>("POST", "/api/v1/session", { password }),
+  /** `current` só é exigida de outra máquina. Encerra as outras sessões. */
+  changePassword: (password: string, current?: string) => call<void>("PUT", "/api/v1/password", current ? { current, password } : { password }),
   logout: () => call<void>("DELETE", "/api/v1/session"),
   me: () => call<Member>("GET", "/api/v1/me"),
 
