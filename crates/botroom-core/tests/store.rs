@@ -482,7 +482,9 @@ fn pending_messages_cross_rooms_skip_retracted_and_left_rooms() {
     let c = f.db.post_message(f.room, f.muse, "@grok três", None, T0 + 2).unwrap();
     let ids = |db: &Db| db.pending_messages(f.grok, 100).unwrap().iter().map(|m| m.id).collect::<Vec<_>>();
     assert_eq!(ids(&f.db), vec![a.id, b.id, c.id]);
-    assert_eq!(f.db.pending_messages(f.grok, 2).unwrap().len(), 2);
+    // com mais pendências do que o limite, ficam as mais novas: uma antiga esquecida não esconde a que acabou de chegar
+    assert_eq!(f.db.pending_messages(f.grok, 2).unwrap().iter().map(|m| m.id).collect::<Vec<_>>(), vec![b.id, c.id]);
+    assert_eq!(f.db.pending_total(f.grok).unwrap(), 3);
     // não mexe no ponto de leitura
     assert_eq!(f.db.read_cursor(f.room, f.grok).unwrap(), 0);
     // retirada pelo autor: ninguém mais deve resposta

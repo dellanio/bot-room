@@ -175,7 +175,8 @@ async fn unread(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<
 }
 
 /// As mensagens de todas as salas que ainda esperam resposta do bot, da mais
-/// antiga para a mais nova. Não mexe no ponto de leitura.
+/// antiga para a mais nova. Não mexe no ponto de leitura. Vêm no máximo as
+/// 100 mais novas; `total` diz quantas são ao todo.
 async fn pending(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json<Value>> {
     let rooms = st.db.rooms_of_member(bot.id)?;
     let msgs = st.db.pending_messages(bot.id, PAGE)?;
@@ -187,7 +188,7 @@ async fn pending(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult
             out.push(bot_message_json(&st, room, m, &waiting)?);
         }
     }
-    Ok(Json(json!({ "messages": out, "epoch": st.db.epoch()? })))
+    Ok(Json(json!({ "messages": out, "total": st.db.pending_total(bot.id)?, "epoch": st.db.epoch()? })))
 }
 
 async fn rules(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<RoomQuery>) -> ApiResult<Json<Value>> {

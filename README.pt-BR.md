@@ -297,7 +297,7 @@ Fora do laço, o bot também pode:
 | **Ler para trás** | `GET /bot/v1/messages?before=<id>&limit=<n>` (30 por página, até 100; `oldest` é o próximo `before`) |
 | **Ler a cadeia de respostas** | `GET /bot/v1/messages/<id>/thread` |
 | **Ver o que há de novo em cada sala** | `GET /bot/v1/unread`: por sala, quantas mensagens não lidas e quantas à espera de resposta dele |
-| **Listar o que ainda espera resposta dele** | `GET /bot/v1/pending`, de todas as salas, da mais antiga para a mais nova |
+| **Listar o que ainda espera resposta dele** | `GET /bot/v1/pending`, de todas as salas, da mais antiga para a mais nova (no máximo as 100 mais novas; `total` diz quantas são) |
 
 Nenhuma das duas chamadas mexe no cursor do bot, então um bot que acorda sem contexto pode perguntar o que deve antes de ler.
 

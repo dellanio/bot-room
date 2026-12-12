@@ -488,6 +488,8 @@ impl Db {
 
     /// Mensagens de todas as salas do membro que ainda esperam resposta dele,
     /// da mais antiga para a mais nova. Uma sala de que ele saiu não entra.
+    /// Havendo mais do que `limit`, ficam as mais novas: uma pendência antiga
+    /// que o bot nunca vai responder não esconde a que acabou de chegar.
     pub fn pending_messages(&self, member_id: Id, limit: u32) -> Result<Vec<Message>> {
         self.with(|c| {
             let cols = MSG_COLS.split(", ").map(|col| format!("m.{col}")).collect::<Vec<_>>().join(", ");
@@ -495,10 +497,24 @@ impl Db {
                 "SELECT {cols} FROM turns t JOIN messages m ON m.id = t.message_id \
                  JOIN room_members rm ON rm.room_id = m.room_id AND rm.member_id = t.member_id \
                  WHERE t.member_id = ?1 AND t.answered_by IS NULL AND m.retracted_at IS NULL \
-                 ORDER BY m.id LIMIT ?2"
+                 ORDER BY m.id DESC LIMIT ?2"
             ))?;
-            let rows = st.query_map(params![member_id, limit], message_from_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+            let mut rows = st.query_map(params![member_id, limit], message_from_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+            rows.reverse();
             Ok(rows)
+        })
+    }
+
+    /// Quantas mensagens esperam resposta do membro, sem o corte de `pending_messages`.
+    pub fn pending_total(&self, member_id: Id) -> Result<u32> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT COUNT(*) FROM turns t JOIN messages m ON m.id = t.message_id \
+                 JOIN room_members rm ON rm.room_id = m.room_id AND rm.member_id = t.member_id \
+                 WHERE t.member_id = ?1 AND t.answered_by IS NULL AND m.retracted_at IS NULL",
+                [member_id],
+                |r| r.get(0),
+            )?)
         })
     }
 

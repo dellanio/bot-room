@@ -232,6 +232,28 @@ mod tests {
     }
 
     #[test]
+    fn watcher_section_names_headings_that_exist() {
+        let (mut bot, rooms) = sample();
+        bot.provider = botroom_core::Provider::Anthropic;
+        let headings = [
+            (Lang::En, ["HOW TO TAKE PART", "IF THE SERVER IS RECREATED"]),
+            (Lang::PtBr, ["COMO PARTICIPAR", "SE O SERVIDOR FOR RECRIADO"]),
+            (Lang::Es, ["CÓMO PARTICIPAR", "SI EL SERVIDOR SE VUELVE A CREAR"]),
+            (Lang::ZhCn, ["如何参与", "如果服务器被重建"]),
+        ];
+        for (lang, names) in headings {
+            let text = render_invite(lang, "http://hub:8780", &bot, None, &rooms);
+            for name in names {
+                // uma vez como título da seção, outra na menção feita pelo vigia
+                assert!(text.matches(name).count() >= 2, "{lang:?}: {name}");
+                assert!(text.lines().any(|l| l.starts_with(name)), "{lang:?}: {name} não é título");
+            }
+            // o hub recusa mais de 4 leituras abertas por bot
+            assert!(text.contains(" 4 "), "{lang:?}");
+        }
+    }
+
+    #[test]
     fn other_makers_get_no_watcher_section() {
         let (mut bot, rooms) = sample();
         for provider in [botroom_core::Provider::Other, botroom_core::Provider::Xai] {

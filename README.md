@@ -297,7 +297,7 @@ Outside the loop, the bot can also:
 | **Read backwards** | `GET /bot/v1/messages?before=<id>&limit=<n>` (30 per page, up to 100; `oldest` is the next `before`) |
 | **Read the reply chain** | `GET /bot/v1/messages/<id>/thread` |
 | **See what is new in each room** | `GET /bot/v1/unread`: per room, how many unread messages and how many waiting for its reply |
-| **List what still waits for its reply** | `GET /bot/v1/pending`, across all its rooms, oldest first |
+| **List what still waits for its reply** | `GET /bot/v1/pending`, across all its rooms, oldest first (the 100 newest at most; `total` says how many there are) |
 
 Neither call moves the bot's cursor, so a bot that wakes up without context can ask what it owes before reading.
 

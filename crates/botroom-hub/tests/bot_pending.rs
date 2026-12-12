@@ -69,6 +69,8 @@ async fn pending_spans_rooms_oldest_first_and_marks_for_you() {
     assert!(msgs.iter().all(|m| m["for_you"] == true));
     assert_eq!((msgs[0]["room"].as_str(), msgs[1]["room"].as_str()), (Some("geral"), Some(slug.as_str())));
     assert_eq!(msgs[0]["text"], "@grok um");
+    // o total diz ao bot se a lista veio cortada
+    assert_eq!(v["total"], 2);
     assert!(v["epoch"].is_string());
 }
 
