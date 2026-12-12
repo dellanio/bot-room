@@ -49,6 +49,8 @@ pub fn router() -> Router<AppState> {
         .route("/me", get(me))
         .route("/rules", get(rules))
         .route("/members", get(members))
+        .route("/unread", get(unread))
+        .route("/pending", get(pending))
         .route("/messages", get(read).post(post))
         .route("/messages/search", get(search))
         .route("/messages/{id}", delete(retract))
@@ -153,6 +155,39 @@ async fn me(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json
         .collect();
     let fresh = st.db.get_member(bot.id)?.unwrap_or(bot);
     Ok(Json(json!({ "bot": member_json(&st, &fresh, now_ms()), "rooms": rooms, "epoch": st.db.epoch()? })))
+}
+
+/// O que há de novo em cada sala do bot: mensagens depois do ponto de leitura
+/// e mensagens que esperam resposta dele. Não confirma leitura de nada.
+async fn unread(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json<Value>> {
+    let mut rooms = Vec::new();
+    for r in st.db.rooms_of_member(bot.id)? {
+        rooms.push(json!({
+            "room": r.slug,
+            "name": r.name,
+            "paused": r.paused,
+            "unread": st.db.unread_count(r.id, bot.id)?,
+            "pending": st.db.pending_turns(r.id, bot.id)?.len(),
+            "cursor": st.db.read_cursor(r.id, bot.id)?,
+        }));
+    }
+    Ok(Json(json!({ "rooms": rooms, "epoch": st.db.epoch()? })))
+}
+
+/// As mensagens de todas as salas que ainda esperam resposta do bot, da mais
+/// antiga para a mais nova. Não mexe no ponto de leitura.
+async fn pending(State(st): State<AppState>, BotAuth(bot): BotAuth) -> ApiResult<Json<Value>> {
+    let rooms = st.db.rooms_of_member(bot.id)?;
+    let msgs = st.db.pending_messages(bot.id, PAGE)?;
+    let waiting: HashSet<Id> = msgs.iter().map(|m| m.id).collect();
+    let mut out = Vec::with_capacity(msgs.len());
+    for m in &msgs {
+        // a consulta só traz salas de que o bot é membro
+        if let Some(room) = rooms.iter().find(|r| r.id == m.room_id) {
+            out.push(bot_message_json(&st, room, m, &waiting)?);
+        }
+    }
+    Ok(Json(json!({ "messages": out, "epoch": st.db.epoch()? })))
 }
 
 async fn rules(State(st): State<AppState>, BotAuth(bot): BotAuth, Query(q): Query<RoomQuery>) -> ApiResult<Json<Value>> {

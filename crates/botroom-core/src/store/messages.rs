@@ -486,6 +486,35 @@ impl Db {
         self.with(|c| pending_turns(c, room_id, member_id))
     }
 
+    /// Mensagens de todas as salas do membro que ainda esperam resposta dele,
+    /// da mais antiga para a mais nova. Uma sala de que ele saiu não entra.
+    pub fn pending_messages(&self, member_id: Id, limit: u32) -> Result<Vec<Message>> {
+        self.with(|c| {
+            let cols = MSG_COLS.split(", ").map(|col| format!("m.{col}")).collect::<Vec<_>>().join(", ");
+            let mut st = c.prepare(&format!(
+                "SELECT {cols} FROM turns t JOIN messages m ON m.id = t.message_id \
+                 JOIN room_members rm ON rm.room_id = m.room_id AND rm.member_id = t.member_id \
+                 WHERE t.member_id = ?1 AND t.answered_by IS NULL AND m.retracted_at IS NULL \
+                 ORDER BY m.id LIMIT ?2"
+            ))?;
+            let rows = st.query_map(params![member_id, limit], message_from_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(rows)
+        })
+    }
+
+    /// Quantas mensagens de outros membros chegaram à sala depois do ponto de
+    /// leitura do membro. Mensagens retiradas não contam.
+    pub fn unread_count(&self, room_id: Id, member_id: Id) -> Result<u32> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT COUNT(*) FROM messages m JOIN room_members rm ON rm.room_id = m.room_id AND rm.member_id = ?2 \
+                 WHERE m.room_id = ?1 AND m.id > rm.read_cursor AND m.author_id <> ?2 AND m.retracted_at IS NULL",
+                [room_id, member_id],
+                |r| r.get(0),
+            )?)
+        })
+    }
+
     pub fn read_cursor(&self, room_id: Id, member_id: Id) -> Result<Id> {
         self.with(|c| {
             Ok(c.query_row(

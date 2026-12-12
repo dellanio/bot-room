@@ -448,3 +448,50 @@ fn owner_password_change_keeps_only_the_session_that_asked() {
     assert!(db.verify_session(&mine, T0 + 1).unwrap());
     assert!(!db.verify_session(&other, T0 + 1).unwrap());
 }
+
+#[test]
+fn unread_counts_only_what_came_after_the_cursor_from_others() {
+    let f = fixture();
+    let a = f.db.post_message(f.room, f.dono, "um", None, T0).unwrap();
+    f.db.post_message(f.room, f.dono, "dois", None, T0 + 1).unwrap();
+    f.db.post_message(f.room, f.muse, "do muse", None, T0 + 2).unwrap();
+    // o que o próprio bot escreveu não é novidade para ele
+    f.db.post_message(f.room, f.grok, "do grok", None, T0 + 3).unwrap();
+    assert_eq!(f.db.unread_count(f.room, f.grok).unwrap(), 3);
+    f.db.set_read_cursor(f.room, f.grok, a.id).unwrap();
+    assert_eq!(f.db.unread_count(f.room, f.grok).unwrap(), 2);
+    // mensagem retirada deixa de contar
+    let gone = f.db.post_message(f.room, f.muse, "engano", None, T0 + 4).unwrap();
+    assert_eq!(f.db.unread_count(f.room, f.grok).unwrap(), 3);
+    f.db.retract_message(gone.id, f.muse, T0 + 5, 120_000).unwrap();
+    assert_eq!(f.db.unread_count(f.room, f.grok).unwrap(), 2);
+    // cursor além do fim (banco antigo) lê como zero
+    f.db.set_read_cursor(f.room, f.grok, 9_999).unwrap();
+    assert_eq!(f.db.unread_count(f.room, f.grok).unwrap(), 0);
+}
+
+#[test]
+fn pending_messages_cross_rooms_skip_retracted_and_left_rooms() {
+    let f = fixture();
+    let other = f.db.create_room("obras", "Obras", T0).unwrap().id;
+    for m in [f.dono, f.grok, f.muse] {
+        f.db.add_to_room(other, m, T0).unwrap();
+    }
+    let a = f.db.post_message(f.room, f.dono, "@grok um", None, T0).unwrap();
+    let b = f.db.post_message(other, f.dono, "@grok dois", None, T0 + 1).unwrap();
+    let c = f.db.post_message(f.room, f.muse, "@grok três", None, T0 + 2).unwrap();
+    let ids = |db: &Db| db.pending_messages(f.grok, 100).unwrap().iter().map(|m| m.id).collect::<Vec<_>>();
+    assert_eq!(ids(&f.db), vec![a.id, b.id, c.id]);
+    assert_eq!(f.db.pending_messages(f.grok, 2).unwrap().len(), 2);
+    // não mexe no ponto de leitura
+    assert_eq!(f.db.read_cursor(f.room, f.grok).unwrap(), 0);
+    // retirada pelo autor: ninguém mais deve resposta
+    f.db.retract_message(c.id, f.muse, T0 + 3, 120_000).unwrap();
+    assert_eq!(ids(&f.db), vec![a.id, b.id]);
+    // respondida: sai da lista
+    f.db.post_message(f.room, f.grok, "feito", Some(a.id), T0 + 4).unwrap();
+    assert_eq!(ids(&f.db), vec![b.id]);
+    // o bot saiu da sala: a pendência de lá some
+    f.db.remove_from_room(other, f.grok).unwrap();
+    assert!(ids(&f.db).is_empty());
+}
